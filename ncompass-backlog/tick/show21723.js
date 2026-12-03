@@ -1,0 +1,3 @@
+const H=process.env.USERPROFILE+"/.claude/ncompass-backlog/tick/";const c=require(H+"c21723.json");
+console.log(JSON.stringify({tags:c.tags,state:c.state,ans:c.queriesAnswer,openQ:c.tasks.openQueries,changed:c.changedDate}));
+const cm=require(H+"cm21723.json");const L=cm.comments||cm.items||cm;(Array.isArray(L)?L:[]).slice(1).forEach(x=>console.log("---",x.createdDate,(x.createdBy&&(x.createdBy.displayName||x.createdBy)),"\n",String(x.text||"").replace(/<br\s*\/?>/g,"\n").replace(/<\/(p|li|div)>/g,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").replace(/&#39;/g,"'").replace(/&quot;/g,'"').slice(0,3000)));

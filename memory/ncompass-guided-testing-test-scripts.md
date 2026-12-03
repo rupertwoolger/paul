@@ -1,0 +1,117 @@
+---
+name: ncompass-guided-testing-test-scripts
+description: "Guided testing in NCompass Test Tools (card 23258) - Test Script format, Rupert's decisions 27 Oct 2026, new DevOps fields, sample page; no code yet"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: f80bd07e-1bd5-4847-9285-ff1e7d7090fe
+  modified: 2026-11-02T09:36:47.295Z
+---
+
+Rupert asked (2026-10-27) to flesh out a guided test runner in NCompass Test Tools, modelled on Ben's black-box testing tool. Ben built that tool outside our environment, so none of its code is available to us.
+- **Not enough today:** of 114 recently changed cards, only 26 had numbered steps with "You should see". 51 were prose only, and 17 were over 8,000 characters.
+- **Fields (Rupert added 27 Oct):**
+  - `Custom.TestScript` (html) is on PBI and Bug.
+  - `Custom.TestResults` (html) is on Task, and also on PBI and Bug. What it is for on the card is not yet decided.
+- **Decisions:**
+  - Results are recorded per test, with the failed step picked on a Fail or Blocked.
+  - Screenshots are required on Pass and Fail for tests tagged screenshot. The tester can skip only by typing a reason.
+  - The HTML evidence report is made for the **final passing round only**.
+  - Scripts are written by **Cocoder only**. A card written by hand gets one by sending Cocoder a "Write Test Script" task. Without a script, the runner uses its simple mode.
+- **Format:**
+  - Header: `# title`, then a `Build:` line.
+  - Sections:
+    - `## Changed since round N`, with a `Re-run:` list of test IDs
+    - `## Before you start`, a tick list
+    - `## Test data`
+    - `## Procedures`, routines that steps call by their name in bold
+    - `## Group X`, up to 5 tests per group
+    - `## Notes for the tester`
+  - Each test is `### T<n> title`, followed by a tag line `Evidence: screenshot|file|sql|none · About N min · Changed in round N`.
+  - Steps are numbered, with an indented `You should see:` line.
+  - Test IDs are never renumbered.
+- **Samples and review page:**
+  - The samples (23257, 22996, 21811, 22271) are in `~\.claude\ncompass-backlog\test-scripts\samples\`.
+  - `build-samples-page.js` turns them into the page. Its `parse()` is a first cut of the parser.
+  - The page is https://claude.ai/artifact/46q1VUyzVx3zpqguJLWbCL.
+- **Screenshot capture (Rupert, 27 Oct):** drag a crosshair onto the window under test, and paste must also work.
+  - The runner must test things other than NCompass, so nothing in it may assume NCompass.
+  - The Sync Tool usually has no window of its own. Its evidence is a screenshot of what it changed (for example a browser) or its log as a file.
+  - Planned design: Test Tools targets the NCompass it launched with no drag needed.
+  - Capture uses PrintWindow with PW_RENDERFULLCONTENT, because WebView2 comes out black without it. It falls back to a screen copy.
+  - Capture covers the target window plus that process's open dialogs.
+  - A global hotkey, Ctrl+Alt+S, and a "capture in 3 s" option, so menus and tooltips stay open.
+  - The process is found again by exe name after a restart.
+  - Test Tools must be DPI-aware.
+- **One-click results (Rupert, 27 Oct):**
+  - Capture & Pass (Ctrl+Alt+P) captures, records a Pass, saves and moves on, with an Undo for a few seconds.
+  - Capture & Fail (Ctrl+Alt+F) captures and asks only for the note. The failed step defaults to the last step checked.
+  - Capture (Ctrl+Alt+S) adds another screenshot and stays on the test.
+  - An optional slim test bar stays on top and does not take the keyboard from the app under test.
+- **Build started 27 Oct (Rupert: build, verify with Fable, send to Ben (bbarter@) to test):**
+  - The runner is being built in worktree C:\Work\ntq-23258, branch feature/23258-guided-testing, as v1.23. `guidedTesting` defaults to True.
+  - DevOps-Link is getting the test-script/test-results aliases, a `notes check-tests` command, and skill updates including the "Write Test Script" task kind.
+  - The authoritative spec is `test-scripts\FORMAT.md`.
+  - Backfill covers **all 121** cards whose Test task is Ready to Start or In Progress. Drafts go to `test-scripts\backfill\<id>.md` from 8 batch agents, then I check them and write the field. Notes for Testing is **left as it is** on backfilled cards (Rupert).
+- **Done 27 Oct:**
+  - All 121 backfill scripts passed `notes check-tests` and were written to `Custom.TestScript`. The log is `backfill\write-log.csv`, and the decisions Rupert needs to make are in `backfill\follow-ups.md`.
+  - DevOps-Link commits f6bb676, f55f720, 46bffd8 and 1da1870 are local and not pushed. The installed skills are synced, and Rupert was told he can start a new backlog-run session.
+  - Markdown writes store `<x>` as `&lt;x&gt;`, so readers must decode entities.
+  - Rule change: a final tidy-up step may have no "You should see". The check gives a warning, not an error.
+- **Sync Tool (Rupert, 27 Oct):** 1.23 also downloads and installs Sync Tool builds for cards in area `NCompass Advanced Retail\Sync Tool`.
+  - Builds are in container `synctool`: `<rel>/<build>.zip` and `builds/<build>.yaml`, which give the branch. The exe is MagentoAPILink.exe.
+  - Screenshots are never required on Sync Tool cards, a rule now in FORMAT.md (DevOps-Link 493fd5b).
+- **11400 FedEx (27 Oct):**
+  - The fix is being built on feature/11400-fedex-fixes from releases/1119. Faults found: town sent as the postcode, one parcel only, tracking reply ignored, cancel a stub, account number taken from AccountKey.
+  - Test task 11405 is back at To Do with a comment for David, and Coding Version is now Next Release After Tested OK (both at Rupert's request).
+- **23258 sent to Ben, 27 Oct:**
+  - Draft **PR 3843** (NCompass Test Queue repo, into master), commits 45e599e to c927d4d.
+  - Fable passed it on the second review.
+  - Ben's Test task is **23268** (Ready to Start), with zip 1.23.9796.26428 attached. Suggested first card: 16418.
+  - Code Review task is **23269**, unassigned.
+  - Card notes and the Test Script (21 tests) are written. 23258 stays In Progress, because PBIs have no Testing state.
+  - The second-pass items B1 to B9 are queued for the next build; fix B1, B3 and B4 before a second tester.
+  - DevOps-Link review fixes are in commits 6a1f7e4, 14da47e and 54a0ee0, synced to the installed skills and not pushed.
+- **11400 delivered 27 Oct:**
+  - Draft **PR 3842** (feature/11400-fedex-fixes to releases/1119), commits 0b492c81be and 930860e5a8, pushed as Cocoder.
+  - Unassigned Code Review task **23266**. `devops-link task code-review` failed because the parent's assignee identity is unknown, so I created it by REST.
+  - Notes written to the card: coding (append), internal release notes, testing notes (short) and the round 2 Test Script.
+  - Test task 11405 stays at To Do until the PR is reviewed.
+  - Sandbox: booking and cancel proved; tracking returns 403 because there is no Track API access.
+- **28 Oct:** c0ab6b6, f6d7d2a, 117b78a (B1-B9 + "Test selected card" button) pushed to PR 3843 at Rupert's yes; Coding Notes appended. Ben's zip 26428 predates them - next build carries them. 20065 and 23264 scripts written (every ready Test task now has a script).
+- **30 Oct: next-round plan, with no code yet.** It is in `test-scripts\PLAN-guided-testing-next.md`, and decisions D1 to D9 are recorded there.
+  - The runner becomes a WebView2 page in plain TypeScript.
+  - Ask Paul uses the question-Task route that David already uses.
+  - Check kinds are marked per step, and the runner runs proof queries and opens logs.
+  - Test data uses `Record R1:` values and is made through the screens.
+  - Results follow Ben's format.
+  - The research is in `plan-context-2026-10-30.md`. David's run on 21167/21325 is the only real use so far.
+  - Rupert is still adding feedback, so keep refreshing the plan.
+  - Results per step (D13) **replace** the 27 Oct "per test, failed step picked" rule.
+  - The page copies Ben's tool, seen in `test-scripts\reference\*.png`.
+  - The runner gets no interim 1.24 fix (D10).
+  - An evidence report is made for **every** round (D24). This replaces the 27 Oct "final passing round only".
+  - The failed-testing task is "Coding - Failed Testing - <title>", always assigned to Paul (D22).
+  - Ben's report is saved as `test-scripts\reference\ben-evidence-19744-phase1.html`.
+  - **Build shape (D27-D30):** continue on 23258 and PR 3843 as **1.24**, in three phases in one PR.
+    - Phase 1: format v1.1, devops-link and the skills.
+    - Phase 2: the web runner, then a trial.
+    - Phase 3: the database and log adapters, Ask Paul and the queue status.
+  - Backfill only open cards. The queue preview is the web page, read only.
+  - **31 Oct: Rupert said build all four phases (D36).**
+    - Ben tests Test task 23268 while Joe reviews Code Review task 23269.
+    - Pushing to PR 3843 under Rupert's Git login, and queuing the branch build with his az login, are allowed for this build.
+    - The sequence and status are in `test-scripts\build-1.24\BUILD-LOG.md`.
+  - **2 Nov: 1.24 handed over.**
+    - PR 3843 was pushed, f043c05..3b93b9c: 53 commits, two Fable reviews, 444 self-checks. It is still a draft.
+    - Branch build 1.24.9800.30972 is attached to Ben's Test task 23268.
+    - Joe has Code Review task 23269.
+    - Scratch practice card 23393 (cocoder-skip) has its own Test task, 23394, for Ben.
+    - 23258's round 2 Test Script has 55 tests.
+    - 105 backfilled v1.1 scripts were written; 22413 is being redone. Review points are in `build-1.24\backfill\REVIEW-NOTES.md`.
+    - DevOps-Link commits are local only, through a19f1c5; Rupert pushes them.
+    - Remove 23393 and 23394 after the trial.
+    - The KB chapter (D31) is still to do, before the release build.
+- **Status (before the build):** waiting for Rupert's review of the samples. Next comes phase 1: the format check in devops-link, the skill changes, and a pilot on five cards. After that, update 23258's spec.
+
+Related: [[test-steps-plain-language]], [[testtools-build-pipeline]].

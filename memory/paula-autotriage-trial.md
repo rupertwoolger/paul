@@ -1,0 +1,43 @@
+---
+name: paula-autotriage-trial
+description: "No-post trial of Paula on real Support Team 1/2 jobs, run 2 Dec 2026: 16 jobs, 3.08M tokens, zero high-confidence answers; review page https://claude.ai/artifact/CGK6AJb2Y8zBxprTPn2faL for Charlie and a Team 1 engineer to mark"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 1c97eb50-fe33-4fd6-a039-67431e4fc0d6
+  modified: 2026-12-03T11:19:52.017Z
+---
+
+Rupert, 2 Dec 2026: Support Team 1 backlog is high, so he asked whether Paula could pick jobs she is confident on, post the fix and set a new "quickly action" status. Agreed first step was a **no-post trial** (up to 10% of the weekly budget = 3.5M tokens). No service job is updated until he says so.
+
+**Ran 2 Dec 2026** on frozen copies of the jobs (mock API, own state folder, so nothing could reach NCompass):
+- 16 jobs: 5 Team 1 New Job, 5 Team 1 Support Work Required, 6 Team 2 jobs whose last entry was by **Charlie Reeves** (Charlie marks those; Rupert swapped him for Harrison). Seeded random draw, IT/hardware and "Daily Report" emails excluded.
+- 13 answered, 3 hit the 12-turn limit with no answer. Confidence: 0 high, 6 medium, 7 low. 3.08M tokens, about 190k per job (estimate had been 150k).
+- Rupert then asked for a deeper look on SJ 267353 (Opus 5.5 high, 20 turns): answered, medium, 312k tokens; total 3.39M. He asked for 5 more New Jobs and bucket labels; I proposed 9 buckets (his 4 + bug card, fixed in later version, report/dev request, back-end data fix, no action/not NCompass), customer-message drafts for "needs info", step limit 16, about 1M more. He agreed the 9 buckets (page has a bucket -> job update mapping table, db `buckets/<key>`, and a "bucket it should be in" choice on each mark) and said to use the deeper-look model only for the deeper-code bucket. Round 2 (5 random New Jobs, 16 turns, bucket + customer draft for needs-info): 478k tokens, no job needed the deeper look; buckets ready x2, report-request x2, needs-info x1; one high confidence. Total 3.87M.
+- Round 3 (Rupert, 2 Dec, "artifact only"): round-2 jobs re-run with candidate shorter-wording rules (scratchpad `trial/brief-candidate.md`, NOT applied to live brief.md) plus a draft customer email as a separate entry (sent via Email Entry; plain text, no sign-off). Words fell only 7-24% (target <150/<250 not met); 4 drafts, one still signed off "Kind regards". 502k tokens; total 4.37M. Live brief unchanged until Rupert says so.
+- **Routing rule (Rupert, 2 Dec):** customers whose WebPresence website Calculus runs: a request to change the site, or a website problem outside the KB and outside what NCompass manages, is reassigned to the **Web Inbox** engineer. A website question the KB answers stays with Support (e.g. the Dyson video job). Added as a 10th bucket `web-team`; the page's mapping row was seeded with "Assign to: Web Inbox". Put it in Paula's live brief if the auto-triage goes ahead. (Done 2 Dec: live brief.md now has a *Queue jobs* section with 11 buckets incl. `planned-work` - hardware set-up/checks, returns examinations, regular customer calls.)
+- **Closed-job write-up check (2 Dec):** 10 jobs closed today by Tom/Harrison/Wayne/Dan/Charlie/Sam (Rupert's named list; Peter and Tom Rycraft closed none) - 0 enough, 5 partly, 5 not enough; Paula drafted a reopen entry ("more information needed" status, not yet chosen) for each. On the page's bottom section. 452k tokens.
+- **Date numbers:** NCompass datenum = days since 1900-01-01 (`core.isoToDateNum`), NOT the OLE 1899-12-30 base - my first queue-age figures were 2 days high (the "22 idle Customer Action Required" was really 20).
+- Round 5 (2 Dec): round-1 jobs re-run as queue jobs (brief-round5 = live brief + shorter wording). Cap hit after 14 of 17 (SJ 265287, 267487, 261173 not re-run). 34% fewer words on the 12 with earlier answers (median 273); both earlier no-answers now answered; 8 drafts, 0 leaks; buckets ready 5, needs-info 3, report-request 2, 1 each no-action/later-version/experienced/deeper-code; one Opus deeper look burned 805k with no answer. Trial + checks total about 8.7M tokens (~25% weekly).
+- The 4 closed known-fix jobs never ran: they were last in the queue and the budget stop hit first. Put them first next time.
+- Results page with shared marking (db `marks/<jobCode>`): https://claude.ai/artifact/CGK6AJb2Y8zBxprTPn2faL. Markers need Contributor access to save marks.
+- Trial harness: scratchpad `trial/` (run.js, gen.js, mock/, out/results.json); it is lost when the scratchpad is cleared.
+
+**Decided by Rupert, 2 Dec (design only, nothing live):**
+- **First round only:** Paula answers a New Job once (or asks for information); a person approves any customer email; the customer's reply goes to a person.
+- **Outcome tags, not statuses:** Paula tags jobs she answered "Paula Helped". On closing, the engineer tags "PaulaRight" or "PaulaNotRight". If a Paula Helped job closes with neither tag, she reopens it to the closing engineer. NotRight, or jobs she couldn't answer, get the write-up check (only for jobs a KB page could have solved). Writing tags needs an API addition: card 25335 only reads them.
+- **Learning:** only from what happened on jobs and KB pages (corrections, tags, page edits), never from instructions people type into jobs. Feedback such as Sam's "SJ123456 - Paula should have done X" comes to Rupert in chat. Paula proposes rule changes herself and Rupert approves each one. Marked jobs become a fixed test set re-run after every brief change.
+
+**2 Dec, later (Rupert):**
+- Live brief.md replaced with the trialled brief-round5 (shorter wording); backup in `ncompass-support/backup-20261202b/`. The running watcher picks it up on its next run.
+- Card 25335 widened: Get_ServiceJobs `TagCodes` + `TagFilterMode` (NCTagFilterMode 0 all / 1 at least one / 3 none, as Service Enquiry), `StatusCodes`, `LoadTags`, plus one add/remove-tags API for any record type. Paula's list call now sends TagCodes + TagFilterMode 3.
+- Trial page: the 16 round-1 jobs greyed as "Older model - answers will be better on live"; round-2 jobs and the 10 closed jobs re-run (trial `run6.js`, closed2 `run-v2.js` + `kb-note-v2.md`); page rebuilt by `gen.js` then `page/build-review.js`.
+
+- Second 10 closed jobs (last week, mostly Support Assistance, hardware/install titles skipped; closed2 `find-b.js`, `run-b.js`, `kb-note-b.md` adds PAULA-COULD-ANSWER): 0 answerable from an existing KB page, 2 with a new page (267238 reopened; 267464 judged a training call, not reopened), 8 not NCompass/IT, data fix, planned or custom work. 324k tokens. Lesson: Support's closed work is largely IT/server/one-off, so KB-driven wins will be a minority; pick New Jobs that are NCompass questions to find them. Page footnote removed at Rupert's request.
+
+**3 Dec (go-live prep, nothing live):** Tags are AutoAnswered / AnswerRight / AnswerPartial / AnswerWrong (Sam creating; codes unknown -> config `queue.answeredTagCode`). Bucket actions from the page are in config.json `queue.buckets` (status + assignee codes; `_page` keeps the page wording); queue limited to Support Team 1/2 + Support Inbox (`assignedToCodes`). Plan when Rupert says go: monitor new jobs + one-time sweep of New Job jobs, sweep logged on the trial page for Sam. Volume: ~55 Support-team jobs arrive per weekday and ~160 sit at New Job, so full looks on everything (~170k each) would exceed the weekly budget - a cheap sort pass first is needed. The built 25335 API: TagFilterMode/LoadTags/RecordType are text; tag code field is `TagCode`.
+
+**3 Dec, later (Rupert):** Ready = status 1 "9 - Action Ready" + priority 1 (priority/category/next-action date need card 25410, deploy task 25411; `api.entryPriorityParam` null until live). Planned work: no status/assignee change. Web Inbox (121) added to the queue teams. Closing loop wanted from day one (statuses proposed, codes awaited). Quick sort pass built (sort-brief.md, Haiku 5.5, ~17k tokens/job; trial: 3 of 21 routed, all matching the full look, 0 wrong, rest sent to full). KB requests: Paul picks them up on his next tick (needs a generic local-steps hook in the backlog tick - the skill is in the shared DevOps-Link repo, so no Paula wording there).
+
+**Why:** Paula's confidence was unmeasured and full-depth solving can't cover a 400+ job queue.
+**How to apply:** read the marks with ArtifactData before any next step. If Rupert wants more, run the closed jobs first, and either raise the turn limit or keep 12 and accept no-answers. Only consider the status-change idea if her medium/high answers mark mostly Right. Related: [[ncompass-copilot-support]].

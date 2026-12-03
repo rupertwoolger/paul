@@ -1,0 +1,15 @@
+---
+name: ncompass-16438-allens-condition-values
+description: "Card 16438 (Allens, more BigCommerce Condition values) review of 2026-10-12 - already covered on the Allens special line, same failure as 17788; fix list, branch state, spec gaps, workflow result location"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: e57176db-10ef-475d-8814-c9c937f076f9
+  modified: 2026-10-13T13:20:21.117Z
+---
+
+**Card 16438** (Sync Tool, Allens, "additional variant options" = more VALUES on the shared Condition option, 3 -> 5) was reviewed 2026-10-12 with a 59-agent verification workflow over the Allens line tip. Verdict: **functionally covered** on `origin/feature/22113-allens-parity-variant-cache-and-cleanup` (= `feature/20318-allens-bigcommerce-parity` + 3 fixes; Allens live on build 51.11.07.27). The March crash is the same stack as **17788** (fixed May 2026: label case slip, custom-fields 50 cap, "Default/Not set" grade). 1420 is a different requirement (second AXIS, shutter count) and is also covered by the 2-axis code; 16416 is empty.
+
+**Why:** Rupert's June comment on 16438 already said Ian had done the variants work; the card stayed in Queries/"DO NOT START" waiting for an Allens test site, which now exists (staging store in spec Appendix B).
+
+**How to apply:** Do not re-implement. The remaining work (no code written yet) in order: (1) merge `feature/20465-allens-shutter-count-in-condition-option` (2dbbc8a, PR 3412 abandoned although card Done, one conflict in BIGCOMMERCE_API_REST_FUNCTIONS.vb) then `feature/22024-...` (clean) into the 22113 line; (2) Sync_Changes Catch logs only the AggregateException message (SyncTools.vb ~883) and the BIG VARIANTS loop has no per-product Try - the undiagnosable "One or more errors occurred"; (3) Ensure button discards results and compares labels case-sensitively; (4) one case-insensitive LabelsMatch helper (reconciler 3309, 790, 1253, padding finds, 3781, parity OptionKey); (5) spec v1.5 section 5.6/5.7/App B rewrite as the end-to-end add-a-value procedure (Ensure button, not admin "Regenerate variants", which leaves purchasable full-price variants on every untouched product until Parity -> Resync All); (6) a test yaml - the three bigcommerce_graded_*.test.yaml are unfilled stubs; (7) decide with Allens whether Default/Not set items count as available (22024 would price them 0). NCompass side: Item Grade Level "Smart Text" ProperCases labels (likely origin of the 17788 slip); grade rows are per product grade, add new values as a -999 row. Read-only worktree of the tip: `C:\Work\st-16438`. Full workflow output: `...\e57176db-...\tasks\wnctr2mp3.output` (condensed summary in that session's scratchpad `wf-summary.txt`). 2026-10-13: findings appended to 16438 Coding Notes and 14 numbered questions posted as a card comment (answers come back there); by then someone had moved the card to Queued for Sprint, assigned Ian, Coding Version "Allens special BIG build of the sync tool", tags cleared. Discussion page for Rupert/Ian/Dan is a Claude Docs doc "16438 Allens Condition Values Review". Related: [[ncompass-sibling-repos]], [[ncm-was-route-to-ncompass-session]].

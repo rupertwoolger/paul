@@ -1,0 +1,7 @@
+const fs=require('fs');const p=process.argv[2];const b=JSON.parse(fs.readFileSync(p,'utf8'));
+const now=new Date().toISOString();
+let it=Array.isArray(b.items)?b.items.find(x=>String(x.id)==='19741'):b.items['19741'];
+if(it){it.status='handed-over-r2';it.tags=['cocoder-review'];it.fixRound=Object.assign(it.fixRound||{},{phase:'complete',completedAt:now,commit:'ece4f8b983',mergeCommit:'038bb5c302',codeTokens:191638,kbTokens:1304256,tier:'opus',testResult:'430 run, 429 pass; 1 pre-existing failure (FieldCallWeightCalculatorTests, from 1117 merge #18996)',draftReleaseNotes:'replaced (user choice)',codingTask:'19771 In Progress (user choice, per Joe Fisk request)',tasks:{failedTask:20346,coding:19771,codeReview:19772,test:19773,releaseNotes:19774,docsReview:20380},kb:{bookId:1042,indexPage:1043,pages:[1044,1045,1046,1047,1048,1049,1050,1051,1052,1053,1054,1055,1056,1057,1058,1059,1060],skippedExisting:{royalMailClickDrop:552,amazonSmartConnect:274},movesForHuman:[993,990,753,564,400,552,305,667,523],docsReviewTask:20380}});}
+b.currentItem=null;b.runCompleted=now;b.lastTick=now;
+b.singleCardRunNote_19741='COMPLETE 2026-09-02: fix round pushed to PR 3274 (releases/1117); card cocoder-review; Carriers KB book 1042 with 18 pages + docs-review task 20380. Total 1,495,894 opus subagent tokens (code 191,638 + KB 1,304,256).';
+fs.writeFileSync(p,JSON.stringify(b,null,2));console.log('backlog.json finalised for 19741');

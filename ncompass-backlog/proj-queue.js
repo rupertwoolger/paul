@@ -1,0 +1,10 @@
+const fs=require('fs');
+const b=JSON.parse(fs.readFileSync('backlog.json','utf8'));
+console.log('queue:',JSON.stringify(b.queue,null,1));
+console.log('blockedCards:',JSON.stringify(b.blockedCards,null,1));
+console.log('heldFromQueue:',JSON.stringify(b.heldFromQueue,null,1));
+console.log('pacing:',JSON.stringify(b.pacing,null,1));
+console.log('runReleaseBranches:',JSON.stringify(b.runReleaseBranches));
+console.log('queueCensus:',JSON.stringify(b.queueCensus,null,1));
+console.log('pausedUntil:',b.pausedUntil);
+console.log('nextUp:',JSON.stringify(b.nextUp,null,1));

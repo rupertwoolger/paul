@@ -1,0 +1,11 @@
+const fs=require('fs');
+const cfg=JSON.parse(fs.readFileSync('config.json','utf8'));
+const tagVals=Object.values(cfg.tags);
+const d=JSON.parse(fs.readFileSync('synctool-query.json','utf8'));
+const cards=(d.items||[]).filter(i=>i.workItemType!=='Task');
+const auto=cards.filter(c=>(c.tags||[]).includes('CopilotAuto'));
+const untriagedAuto=auto.filter(c=>!(c.tags||[]).some(t=>tagVals.includes(t)));
+console.log('cards(non-task)',cards.length,'withCopilotAuto',auto.length,'untriagedAuto',untriagedAuto.length);
+const rows=cards.map(c=>({id:c.id,type:c.workItemType,state:c.state,auto:(c.tags||[]).includes('CopilotAuto'),cocoder:(c.tags||[]).filter(t=>tagVals.includes(t)).join('+')||'-',title:c.title.slice(0,70),billing:(c.fields||{})['Custom.Billing']||'-'}));
+fs.writeFileSync('synctool-cards.json',JSON.stringify(rows,null,1));
+for(const r of rows.filter(r=>r.auto)) console.log([r.id,r.type,r.state,r.cocoder,r.billing,r.title].join(' | '));

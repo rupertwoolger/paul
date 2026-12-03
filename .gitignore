@@ -1,0 +1,60 @@
+# Same exclusions as refresh-backup.ps1: code and config only.
+node_modules/
+# ncompass-backlog scratch, downloads, drafts, mock-ups, test and run output
+triage-tmp/
+kb-drafts/
+attachments/
+att-*/
+mockups/
+.devops-link/
+TestResults/
+build-*/
+ctx-tmp/
+backfill/
+samples/
+reference/
+20??-??-??/
+profile/
+edge-profile/
+zip*/
+screenshots/
+images/
+output/
+out/
+tmp/
+scratch/
+logs/
+dist/
+# ncompass-support service job state and run output (customer content), old copies, test run state
+state/
+run-output/
+backup-*/
+e2e-runs/
+# skills synced from Anthropic
+synced/
+
+# Logs, backups, databases, archives, run artefacts
+*.log
+*.bak
+*.bak-*
+*.mdf
+*.ldf
+*.zip
+*.7z
+*.pid
+*.part
+*.err
+*.jsonl
+*.db
+*.sqlite
+package-lock.json
+
+# Secrets: never commit
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.p12
+.credentials.json
+settings*.json

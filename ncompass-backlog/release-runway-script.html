@@ -1,0 +1,705 @@
+<script>
+(function () {
+  "use strict";
+
+  var START_PRS = 104;
+  var PLAN = "";          // the plan's date, set by build.js: a note belongs to one plan
+  var ticks = [];
+  var syncEl = document.getElementById("sync");
+  var prToEl = document.getElementById("prTo");
+  var prSavedEl = document.getElementById("prSaved");
+
+  // ---- linkify card and PR numbers ----
+  var ADO = "https://findesolutions.visualstudio.com/NCompass%20Advanced%20Retail";
+  var WI = ADO + "/_workitems/edit/";
+  var PR = ADO + "/_git/NCompass%20Advanced%20Retail/pullrequest/";
+  // Sync Tool cards link PRs in their own project and repo: mark those spans "id pr st"
+  var ST = "https://findesolutions.visualstudio.com/Magento%20Sync%20Tool/_git/Magento%20Sync%20Tool/pullrequest/";
+  // the warehouse app's PRs are in the "NCompass WaS" project, repo ncompass.was2: mark those spans "id pr was"
+  var WAS = "https://findesolutions.visualstudio.com/NCompass%20WaS/_git/ncompass.was2/pullrequest/";
+
+  Array.prototype.forEach.call(document.querySelectorAll("span.id"), function (span) {
+    var n = span.textContent.trim();
+    if (!/^\d{3,6}$/.test(n)) return;              // field names etc. stay plain
+    var isPr = span.classList.contains("pr") ||
+               (!span.classList.contains("wi") && !!span.closest("[data-kind='pr']"));
+    var st = isPr && span.classList.contains("st");
+    var was = isPr && span.classList.contains("was");
+    var a = document.createElement("a");
+    a.className = span.className;
+    a.href = (isPr ? (st ? ST : was ? WAS : PR) : WI) + n;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = n;
+    a.title = (isPr ? (st ? "Sync Tool pull request " : was ? "WaS pull request " : "Pull request ") : "Work item ") + n + " in Azure DevOps";
+    span.replaceWith(a);
+  });
+
+
+  // ---- one checkbox per queue entry (PRs and cards alike); the id is the shared-state key ----
+  Array.prototype.forEach.call(document.querySelectorAll(".prq"), function (ol) {
+    var parent = ol.closest(".item");
+    var pt = parent ? parent.querySelector('input.tick[type="checkbox"]') : null;
+    if (!pt) return;
+    // Key = the row's first number; on a collision within this list, extend it with the row's next
+    // number, then a counter. One PR can cover two cards (3308), and one person can hold two tasks
+    // on one card - both used to share a key, so ticking one row silently ticked its twin.
+    var seen = {};
+    Array.prototype.forEach.call(ol.children, function (li) {
+      var idEls = Array.prototype.filter.call(li.querySelectorAll("a.id, span.id"), function (e) {
+        return /^\d{3,6}$/.test(e.textContent.trim());
+      });
+      if (!idEls.length) return;
+      var first = idEls[0];
+      var nums = idEls.map(function (e) { return e.textContent.trim(); });
+      var num = nums[0], k = 1;
+      while (seen[num] && k < nums.length) num = num + "-" + nums[k++];
+      var base = num, dup = 2;
+      while (seen[num]) num = base + "-" + (dup++);
+      seen[num] = true;
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "tick sub";
+      cb.id = "q-" + pt.id + "-" + num;
+      cb.setAttribute("aria-label", "Done: " + li.textContent.trim().slice(0, 80));
+      cb.dataset.pr = first.classList.contains("pr") || (!first.classList.contains("wi") && !!first.closest("[data-kind='pr']")) ? "1" : "";
+      li.insertBefore(cb, li.firstChild);
+    });
+  });
+  ticks = Array.prototype.slice.call(document.querySelectorAll(".tick"));
+
+  var store = null;      // db namespace once resolved
+  var myId = null;       // viewer id
+  var canWrite = true;   // until told otherwise
+  var nameCache = {};
+
+  function itemOf(el) { return el.closest(".item"); }
+  function rowOf(t) { return t.classList.contains("sub") ? t.closest("li") : itemOf(t); }
+
+  function recount() {
+    var saved = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#ledger .item[data-prs]'), function (li) {
+      var cap = parseInt(li.dataset.prs, 10) || 0;
+      var own = li.querySelector('input.tick:not(.sub)');
+      if (own && own.checked) { saved += cap; return; }
+      var n = li.querySelectorAll('input.tick.sub[data-pr="1"]:checked').length;
+      saved += Math.min(n, cap);
+    });
+    prToEl.textContent = String(START_PRS - saved);
+    prSavedEl.textContent = String(saved);
+  }
+
+  function paint(t, done, byId, atIso) {
+    var li = rowOf(t);
+    if (!li) return;
+    t.checked = !!done;
+    li.classList.toggle("is-done", !!done);
+    var meta = t.classList.contains("sub") ? li : li.querySelector(".item-meta");
+    if (!meta) return;
+    var badge = meta.querySelector(".by");
+    if (done && byId) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "by";
+        meta.appendChild(badge);
+      }
+      var when = "";
+      if (atIso) {
+        var d = new Date(atIso);
+        if (!isNaN(d)) when = " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+      badge.textContent = "✓ " + (nameCache[byId] || "someone") + when;
+    } else if (badge) {
+      badge.remove();
+    }
+  }
+
+  // ---- local-first behaviour, works with no capabilities at all ----
+  // Every tick is also kept in this browser, so a viewer whose account cannot
+  // write the shared store (outside the organisation) still keeps their ticks.
+  var LOCAL_TICKS_KEY = "runway-local-ticks";
+  var localTicks = {};
+  try { localTicks = JSON.parse(window.localStorage.getItem(LOCAL_TICKS_KEY) || "{}") || {}; } catch (e) { localTicks = {}; }
+  function saveLocalTick(id, done) {
+    localTicks[id] = !!done;
+    try { window.localStorage.setItem(LOCAL_TICKS_KEY, JSON.stringify(localTicks)); } catch (e) {}
+  }
+  function applyLocalTicks() {
+    Object.keys(localTicks).forEach(function (id) {
+      var t = document.getElementById(id);
+      if (t) paint(t, localTicks[id], null, null);
+    });
+  }
+  function goLocal() {
+    canWrite = false;
+    syncEl.textContent = "ticks are local to this browser";
+    syncEl.classList.remove("live");
+  }
+  ticks.forEach(function (t) {
+    t.addEventListener("change", function () {
+      var li = rowOf(t);
+      if (li) li.classList.toggle("is-done", t.checked);
+      recount();
+      saveLocalTick(t.id, t.checked);
+      if (store && canWrite) {
+        store.doc("checks/" + t.id).set({
+          done: t.checked,
+          by: myId || "",
+          at: new Date().toISOString()
+        }).catch(function (e) {
+          if (e && e.code === "invalid_argument") goLocal();
+        });
+      }
+    });
+  });
+  applyLocalTicks();
+  recount();
+
+  // ---- plan notes: one per viewer — changes to the plan, written by the team for Rupert to read ----
+  // Each viewer's notes live in ONE document, notes/<their id>: the db rules let only that viewer
+  // (and editors) write it, and everyone reads it, so a note's author cannot be forged. Nothing acts
+  // on a note automatically. The controls stay hidden until the store resolves and the viewer can write.
+  var noteUi = [];            // one entry per item: {item, who, list, add, form, ta, msg}
+  var notesByViewer = {};     // viewer id -> that viewer's notes document
+
+  function notesReadOnly() {
+    noteUi.forEach(function (ui) { ui.add.classList.add("is-hidden"); ui.form.classList.add("is-hidden"); });
+  }
+
+  // Rewrite this viewer's whole document: clone what the store last delivered, drop notes older
+  // than three weeks, apply the change, set. Only this viewer writes it, one write per action.
+  function writeMyNotes(change) {
+    if (!store || !myId) return Promise.reject({ code: "not_granted" });
+    var cur = (notesByViewer[myId] && notesByViewer[myId].n) || {};
+    var cutoff = Date.now() - 21 * 864e5, mine = {};
+    Object.keys(cur).forEach(function (k) {
+      var x = cur[k] || {}, at = Date.parse(x.at);
+      if (isNaN(at) || at >= cutoff) mine[k] = { item: x.item, who: x.who, plan: x.plan, at: x.at, text: x.text };
+    });
+    change(mine);
+    return store.doc("notes/" + myId).set({ n: mine });
+  }
+
+  function hhmm(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var t = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString("en-GB", { weekday: "short" }) + " " + t;
+  }
+
+  // Names and note text are other people's input: textContent only, never innerHTML.
+  function noteRow(x, withItem) {
+    var li = document.createElement("li");
+    li.className = "note";
+    var by = document.createElement("span");
+    by.className = "note-by";
+    by.textContent = (nameCache[x.vid] || "someone") + " · " + hhmm(x.at);
+    li.appendChild(by);
+    if (withItem) {
+      var lab = document.getElementById(x.item + "-l");
+      var t = lab ? lab.textContent.replace(/\s+/g, " ").trim() : x.item;
+      var on = document.createElement("span");
+      on.className = "note-on";
+      on.textContent = "on “" + (t.length > 70 ? t.slice(0, 69) + "…" : t) + "”";
+      li.appendChild(on);
+    }
+    var tx = document.createElement("span");
+    tx.className = "note-text";
+    tx.textContent = x.text;
+    li.appendChild(tx);
+    if (x.vid === myId && store && canWrite) {
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "note-del";
+      del.textContent = "remove";
+      del.addEventListener("click", function () {
+        del.disabled = true;
+        writeMyNotes(function (mine) { delete mine[x.key]; }).catch(function () { del.disabled = false; });
+      });
+      li.appendChild(del);
+    }
+    return li;
+  }
+
+  function renderNotes() {
+    var all = [];
+    Object.keys(notesByViewer).forEach(function (vid) {
+      var n = (notesByViewer[vid] && notesByViewer[vid].n) || {};
+      Object.keys(n).forEach(function (k) {
+        var x = n[k] || {};
+        all.push({ vid: vid, key: k, item: String(x.item || ""), plan: String(x.plan || ""), at: String(x.at || ""), text: String(x.text || "") });
+      });
+    });
+    all.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    var current = all.filter(function (x) { return x.plan === PLAN; });
+    noteUi.forEach(function (ui) {
+      ui.list.textContent = "";
+      current.filter(function (x) { return x.item === ui.item; }).forEach(function (x) { ui.list.appendChild(noteRow(x, false)); });
+    });
+    var sum = document.getElementById("notesSum");
+    if (!sum) return;
+    sum.textContent = "";
+    if (current.length) {
+      var ul = document.createElement("ul");
+      ul.className = "note-list";
+      current.slice().reverse().forEach(function (x) { ul.appendChild(noteRow(x, true)); });
+      sum.appendChild(ul);
+    } else {
+      var p = document.createElement("p");
+      p.className = "notes-empty";
+      p.textContent = "Nothing yet. Anyone can add one to an item with “Add a note” — for anything they will do differently from the plan.";
+      sum.appendChild(p);
+    }
+    var earlier = all.length - current.length;
+    if (earlier > 0) {
+      var e = document.createElement("p");
+      e.className = "notes-empty";
+      e.textContent = earlier + (earlier === 1 ? " note" : " notes") + " from earlier plans, kept for three weeks.";
+      sum.appendChild(e);
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".item"), function (li) {
+    var tick = li.querySelector("input.tick:not(.sub)");
+    var body = li.querySelector(".item-body");
+    var meta = body ? body.querySelector(".item-meta") : null;
+    if (!tick || !body || !meta) return;
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "note-add is-hidden";
+    add.textContent = "Add a note";
+    add.setAttribute("aria-expanded", "false");
+    meta.appendChild(add);
+    var box = document.createElement("div");
+    box.className = "notes";
+    var list = document.createElement("ul");
+    list.className = "note-list";
+    box.appendChild(list);
+    var form = document.createElement("div");
+    form.className = "note-form is-hidden";
+    var ta = document.createElement("textarea");
+    ta.setAttribute("aria-label", "Note on this item");
+    ta.setAttribute("maxlength", "600");
+    ta.setAttribute("placeholder", "What will you do differently? e.g. skipping 21472 — its review isn't done");
+    var row = document.createElement("div");
+    row.className = "row";
+    var save = document.createElement("button");
+    save.type = "button";
+    save.className = "primary";
+    save.textContent = "Save note";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    var msg = document.createElement("span");
+    msg.className = "msg";
+    row.appendChild(save);
+    row.appendChild(cancel);
+    row.appendChild(msg);
+    form.appendChild(ta);
+    form.appendChild(row);
+    box.appendChild(form);
+    body.appendChild(box);
+    var ui = { item: tick.id, who: li.dataset.who || "", list: list, add: add, form: form, ta: ta, msg: msg };
+    noteUi.push(ui);
+
+    add.addEventListener("click", function () {
+      var opening = form.classList.contains("is-hidden");
+      form.classList.toggle("is-hidden", !opening);
+      add.setAttribute("aria-expanded", String(opening));
+      if (opening) { msg.textContent = ""; ta.focus(); }
+    });
+    cancel.addEventListener("click", function () {
+      ta.value = "";
+      form.classList.add("is-hidden");
+      add.setAttribute("aria-expanded", "false");
+    });
+    save.addEventListener("click", function () {
+      var text = (ta.value || "").trim();
+      if (!text) { ta.focus(); return; }
+      save.disabled = true;
+      msg.textContent = "Saving…";
+      writeMyNotes(function (mine) {
+        var now = new Date();
+        mine["n" + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6)] =
+          { item: ui.item, who: ui.who, plan: PLAN, at: now.toISOString(), text: text.slice(0, 600) };
+      }).then(function () {
+        ta.value = "";
+        msg.textContent = "";
+        form.classList.add("is-hidden");
+        add.setAttribute("aria-expanded", "false");
+      }, function (e) {
+        msg.textContent = e && e.code === "quota_exceeded" ? "The notes store is full — tell Rupert." : "Couldn't save — try again.";
+        if (e && e.code === "invalid_argument") notesReadOnly();
+      }).then(function () { save.disabled = false; });
+    });
+  });
+
+  // ---- filter: one person, their work, in the order they should do it ----
+  // Today's list first (Rupert, 20 Oct): the chips sit straight under the masthead; the lead's reference
+  // detail lives in the collapsed #background section and is never filtered away. A person's own tile
+  // (their queue size) moves under their running order while their name is picked.
+  var chips = Array.prototype.slice.call(document.querySelectorAll(".chip"));
+  var allItems = Array.prototype.slice.call(document.querySelectorAll(".item"));
+  var cons = Array.prototype.slice.call(document.querySelectorAll(".con.filterable"));
+  var blocks = Array.prototype.slice.call(document.querySelectorAll(".filterable")).filter(function (b) {
+    return !b.classList.contains("con") && !b.closest("#background");
+  });
+  var lanes = Array.prototype.slice.call(document.querySelectorAll(".lane"));
+  var decks = Array.prototype.slice.call(document.querySelectorAll(".ledger-top, .conflicts"));
+  var promptEl = document.getElementById("todayPrompt");
+  var bgEl = document.getElementById("background");
+
+  // remember where everything lives so "Everyone" can put it back exactly
+  var home = new Map();
+  allItems.concat(blocks).concat(cons).forEach(function (el) {
+    home.set(el, { parent: el.parentNode, next: el.nextSibling });
+  });
+
+  var NOTE = {
+    Neil:   "The merge is first and blocks everything else. After that, work straight down.",
+    Ian:    "Straight down the list. Item 2 has its own ordered queue of pull requests inside it.",
+    Joe:    "Reviews first — they gate tomorrow's release. The EPRL triage is the one that slips.",
+    David:  "In order. Items 1 and 3 both wait on a review landing first.",
+    Rupert: "Item 1 closes twelve cards on its own.",
+    Jordan:   "You hold the largest share of 11.17's remaining testing — 1,020 minutes of it.",
+    Daniel:   "Four tests, 930 minutes, two of them 11.17's biggest remaining items.",
+    Duncan:   "One 11.17 test already in progress, then the documentation.",
+    Chris:    "One 11.17 test, 300 minutes — it is on the 11.17 critical path.",
+    Sam:      "A short test, then documentation and one spec review.",
+    Ben:      "A short test, then documentation, two query replies and one implementation review.",
+    Nathan:   "One 11.18 test, 300 minutes.",
+    Pinder:   "Two procedure guides.",
+    Charlie:  "One procedure guide.",
+    Harrison: "One spec review.",
+    Nicola:   "One documentation task, on a Reliant card."
+  };
+
+  // the running-order panel, built once and reused (built node by node, so the smoke DOM can drive it)
+  var panel = document.createElement("section");
+  panel.className = "runorder is-hidden";
+  panel.setAttribute("aria-live", "polite");
+  var panelTop = document.createElement("div");
+  panelTop.className = "runorder-head";
+  var panelHead = document.createElement("h2");
+  var panelSub = document.createElement("span");
+  panelSub.className = "sub";
+  panelTop.appendChild(panelHead);
+  panelTop.appendChild(panelSub);
+  var panelList = document.createElement("ul");
+  panelList.className = "items";
+  // gated work (Ian, 20 Oct 2026): only what the person can progress now is numbered; anything waiting on someone
+  // else follows, collapsed, each entry naming who it waits on
+  var panelWait = document.createElement("details");
+  panelWait.className = "waiting runorder-wait is-hidden";
+  var panelWaitSum = document.createElement("summary");
+  var panelWaitList = document.createElement("ul");
+  panelWaitList.className = "items";
+  panelWait.appendChild(panelWaitSum);
+  panelWait.appendChild(panelWaitList);
+  var panelExtra = document.createElement("div");
+  panelExtra.className = "runorder-extra";
+  panel.appendChild(panelTop);
+  panel.appendChild(panelList);
+  panel.appendChild(panelWait);
+  panel.appendChild(panelExtra);
+  // straight under the name chips: picking a name shows the list without scrolling past anything
+  var anchor = document.getElementById("today") || document.querySelector(".filter");
+  anchor.parentNode.insertBefore(panel, anchor.nextSibling);
+
+  function restoreAll() {
+    // last first: each element's old next sibling is back in place before the element itself returns,
+    // so "Everyone" restores the exact order even when neighbouring items belonged to the same person
+    var spots = [];
+    home.forEach(function (spot, el) { spots.push([el, spot]); });
+    for (var i = spots.length - 1; i >= 0; i--) {
+      var el = spots[i][0], spot = spots[i][1];
+      if (el.parentNode !== spot.parent) {
+        spot.parent.insertBefore(el, spot.next && spot.next.parentNode === spot.parent ? spot.next : null);
+      }
+      el.classList.remove("is-hidden");
+    }
+    lanes.forEach(function (l) { l.classList.remove("is-hidden"); });
+    decks.forEach(function (d) { d.classList.remove("is-hidden"); });
+    cons.forEach(function (c) { c.classList.remove("is-hidden"); });
+    panel.classList.add("is-hidden");
+    panelWait.classList.add("is-hidden");
+    panelWait.open = false;
+    if (promptEl) promptEl.classList.remove("is-hidden");
+  }
+
+  function applyFilter(want, label) {
+    if (want === "all") { restoreAll(); return; }
+
+    restoreAll();                                  // start from a known layout
+
+    lanes.forEach(function (l) { l.classList.add("is-hidden"); });
+    decks.forEach(function (d) { d.classList.add("is-hidden"); });
+    if (promptEl) promptEl.classList.add("is-hidden");
+
+    var mine = allItems.filter(function (li) { return li.dataset.who === want && !li.classList.contains("is-waiting"); })
+                       .sort(function (a, b) { return (+a.dataset.seq || 99) - (+b.dataset.seq || 99); });
+    mine.forEach(function (li) { panelList.appendChild(li); });
+    var waits = allItems.filter(function (li) { return li.dataset.who === want && li.classList.contains("is-waiting"); });
+    waits.forEach(function (li) { panelWaitList.appendChild(li); });
+    panelWaitSum.textContent = "Waiting on others (" + waits.length + ")";
+    panelWait.classList.toggle("is-hidden", !waits.length);
+
+    blocks.forEach(function (b) {
+      if (b.dataset.who === want) panelExtra.appendChild(b);
+      else b.classList.add("is-hidden");
+    });
+    // the person's own tile (the size of their queue) follows their list; the others stay in the background
+    cons.forEach(function (c) { if (c.dataset.who === want) panelExtra.appendChild(c); });
+
+    panelHead.textContent = (label || want) + " — in order";  // no day: the list runs until it is done
+    panelSub.textContent = NOTE[want] || "";
+    panel.classList.remove("is-hidden");
+  }
+
+  // the last name picked, per viewer and browser: a convenience only, so every access is guarded and the
+  // page works the same without it (private window, blocked storage, the smoke DOM)
+  var WHO_KEY = "release-runway.who";
+  function rememberWho(v) { try { window.localStorage.setItem(WHO_KEY, v); } catch (e) {} }
+  function recallWho() { try { return window.localStorage.getItem(WHO_KEY); } catch (e) { return null; } }
+
+  function pick(c) {
+    chips.forEach(function (o) { o.setAttribute("aria-pressed", String(o === c)); });
+    applyFilter(c.dataset.filter, c.textContent.trim());
+  }
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      pick(c);
+      rememberWho(c.dataset.filter);
+    });
+  });
+  var lastWho = recallWho();
+  var lastChip = lastWho && lastWho !== "all" ? chips.filter(function (c) { return c.dataset.filter === lastWho; })[0] : null;
+  if (lastChip) pick(lastChip);
+
+  // ---- links: never intercepted ----
+  // Every card and pull-request number is a real <a href target="_blank"> in the page source (David, 20 Oct 2026):
+  // a middle-click or a Ctrl/Cmd/Shift-click opens it in a background tab, as the browser does natively. No handler
+  // on this page listens for auxclick or mousedown, calls window.open, or calls preventDefault on such a link; the
+  // only click handler on any <a> is the in-page jump below, and it steps aside for anything but a plain left click.
+  function plainClick(ev) {
+    return !ev || !((ev.button && ev.button !== 0) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey);
+  }
+
+  // a link into the collapsed background (the decisions count under the chips) opens it first
+  function openBackgroundFor(target) {
+    if (bgEl && target && bgEl !== target && target.closest && target.closest("#background") === bgEl) bgEl.open = true;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('a.jump[href^="#"]'), function (a) {
+    a.addEventListener("click", function (ev) {
+      if (!plainClick(ev)) return;                 // new tab / window: the browser's own behaviour
+      var t = document.getElementById(a.getAttribute("href").slice(1));
+      if (!t) return;
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (bgEl && t === bgEl) bgEl.open = true; else openBackgroundFor(t);
+      if (t.scrollIntoView) t.scrollIntoView({ block: "start" });
+    });
+  });
+  try {
+    if (window.location && window.location.hash) openBackgroundFor(document.getElementById(window.location.hash.slice(1)));
+  } catch (e) {}
+
+  // ---- shared state, if the viewer grants it ----
+  if (!window.claude || typeof window.claude.use !== "function") return;
+
+  Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function (res) {
+    var db = res[0], user = res[1];
+    if (!db) return;
+    store = db;
+
+    var ready = Promise.resolve();
+    if (user) {
+      ready = Promise.all([user.id(), user.can("data.write")]).then(function (u) {
+        myId = u[0];
+        if (u[1] === false) canWrite = false;
+      }).catch(function () {});
+    }
+
+    ready.then(function () {
+      syncEl.textContent = canWrite ? "shared — everyone sees these ticks" : "ticks are local to this browser";
+      syncEl.classList.toggle("live", canWrite);
+
+      store.collection("checks").onSnapshot(function (snap) {
+        var rows = [], ids = [];
+        snap.docs.forEach(function (d) {
+          var v = d.data() || {};
+          rows.push({ id: d.id, v: v });
+          if (v.by && ids.indexOf(v.by) === -1) ids.push(v.by);
+        });
+
+        var withNames = (user && ids.length)
+          ? user.profiles(ids).then(function (ps) {
+              ids.forEach(function (i) { nameCache[i] = (ps[i] && ps[i].name) || "someone"; });
+            }).catch(function () {})
+          : Promise.resolve();
+
+        withNames.then(function () {
+          rows.forEach(function (r) {
+            var t = document.getElementById(r.id);
+            if (t) paint(t, r.v.done, r.v.by, r.v.at);
+          });
+          if (!canWrite) applyLocalTicks();
+          recount();
+        });
+      }, function () {
+        syncEl.textContent = "ticks are local to this browser";
+        syncEl.classList.remove("live");
+        store = null;
+      });
+
+      // plan notes: one document per viewer, everyone's read here
+      store.collection("notes").onSnapshot(function (snap) {
+        notesByViewer = {};
+        var ids = [];
+        snap.docs.forEach(function (d) { notesByViewer[d.id] = d.data() || {}; ids.push(d.id); });
+        var withNames = (user && ids.length)
+          ? user.profiles(ids).then(function (ps) {
+              ids.forEach(function (i) { nameCache[i] = (ps[i] && ps[i].name) || "someone"; });
+            }).catch(function () {})
+          : Promise.resolve();
+        withNames.then(renderNotes);
+      }, function () { notesReadOnly(); });
+      if (canWrite && myId) noteUi.forEach(function (ui) { ui.add.classList.remove("is-hidden"); });
+
+      // off today: one toggle per avatar, for the viewer's own date (Rupert, 22 Oct 2026)
+      startOffToday(user);
+    });
+  }).catch(function () {});
+
+  // ---- off today: absences/<yyyy-mm-dd>-<Name>, one document per person per day ----
+  // Keyed on the VIEWER'S date, not the plan's: when no evening run happened the page shows an older plan, and the
+  // team still needs to say who is not around today. Marking someone off greys their avatar and names what is on hold:
+  // their own items and every waiting entry that waits on them. Nothing is reordered. The next build reads the toggles
+  // for the day it builds. Everyone with write access to the page's data (the same people who tick) can set and clear one.
+  function startOffToday(user) {
+    var staff = document.getElementById("staff");
+    if (!staff || !store) return;
+    var banners = document.getElementById("absenceBanners");
+    var noteEl = document.getElementById("staffNote");
+    var toggles = Array.prototype.slice.call(staff.querySelectorAll("button.av-toggle"));
+    var avatars = Array.prototype.slice.call(staff.querySelectorAll(".av"));
+    var names = toggles.map(function (b) { return b.dataset.toggle; });
+    var now = new Date();
+    var TODAY = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    var marks = {};          // Name -> { by, byName }
+    var myName = "";
+    function dayText(iso) { return new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", ""); }
+    if (user && typeof user.me === "function") user.me().then(function (v) { myName = (v && v.name) || ""; }).catch(function () {});
+
+    function labelOf(who) {
+      var chip = chips.filter(function (c) { return c.dataset.filter === who; })[0];
+      return chip ? chip.textContent.trim() : who;
+    }
+    function waitsOn(li, name) {
+      return String(li.dataset.wait || "").split(/,|\bthen\b/).some(function (part) {
+        return part.trim().split(/[\s(]/)[0] === name;
+      });
+    }
+    function cardLink(li) {
+      var a = li.querySelector("a.id.wi") || li.querySelector("a.id");
+      if (!a) return null;
+      var c = document.createElement("a");
+      c.className = a.className;
+      c.href = a.href || a.getAttribute("href");
+      c.target = "_blank";
+      c.rel = "noopener";
+      c.textContent = a.textContent.trim();
+      return c;
+    }
+    function bannerFor(name) {
+      var p = document.createElement("p");
+      p.className = "staff-banner off-banner";
+      p.dataset.off = name;
+      var own = allItems.filter(function (li) { return li.dataset.who === name; }).length;
+      var deps = allItems.filter(function (li) { return li.dataset.who !== name && li.classList.contains("is-waiting") && waitsOn(li, name); });
+      var strong = document.createElement("strong");
+      strong.textContent = name + " is off today";
+      p.appendChild(strong);
+      // one clause per owner and kind of wait: "Paul's items on 22415, 10008 and 14703 that wait on them"
+      var groups = [], byKey = {};
+      deps.forEach(function (li) {
+        var kind = (/\(([^)]+)\)/.exec(li.dataset.wait || "") || [])[1] || "";
+        var k = li.dataset.who + "|" + kind;
+        if (!byKey[k]) { byKey[k] = { who: li.dataset.who, kind: kind, lis: [] }; groups.push(byKey[k]); }
+        byKey[k].lis.push(li);
+      });
+      var parts = [];
+      if (own) parts.push({ text: "their " + (own === 1 ? "item" : own + " items") });
+      groups.forEach(function (g) { parts.push({ g: g }); });
+      if (!parts.length) { strong.textContent += "."; return p; }
+      var add = function (t) { var s = document.createElement("span"); s.textContent = t; p.appendChild(s); };
+      add(": ");
+      parts.forEach(function (x, i) {
+        if (i) add(i === parts.length - 1 ? ", and " : ", ");
+        if (x.text) { add(x.text); return; }
+        var g = x.g, n = g.lis.length, shown = g.lis.slice(0, 4);
+        add(labelOf(g.who) + "'s " + (n === 1 ? "item" : "items") + " on ");
+        shown.forEach(function (li, j) {
+          if (j) add(j === shown.length - 1 && n === shown.length ? " and " : ", ");
+          var a = cardLink(li);
+          if (a) p.appendChild(a); else add("an item");
+        });
+        if (n > shown.length) add(" and " + (n - shown.length) + " more");
+        add(" that " + (n === 1 ? "waits" : "wait") + " on " + (g.kind ? "their " + g.kind : "them"));
+      });
+      add(parts.length === 1 && own === 1 ? " is on hold." : " are on hold.");
+      return p;
+    }
+    function render() {
+      avatars.forEach(function (li) {
+        var name = li.dataset.person, m = marks[name];
+        li.classList.toggle("is-marked", !!m);
+        var rep = li.querySelector(".av-rep");
+        if (rep) rep.textContent = m ? "Off today" + (m.name ? ", marked by " + m.name : "") : "";
+      });
+      toggles.forEach(function (b) { b.setAttribute("aria-pressed", String(!!marks[b.dataset.toggle])); });
+      if (banners) {
+        banners.textContent = "";
+        names.filter(function (n) { return marks[n]; }).forEach(function (n) { banners.appendChild(bannerFor(n)); });
+      }
+    }
+
+    if (canWrite) {
+      toggles.forEach(function (b) {
+        b.classList.remove("is-hidden");
+        b.addEventListener("click", function () {
+          var name = b.dataset.toggle, ref = store.doc("absences/" + TODAY + "-" + name);
+          b.disabled = true;
+          var op = marks[name] ? ref.delete() :
+            ref.set({ person: name, date: TODAY, off: true, by: myId || "", byName: myName, at: new Date().toISOString() });
+          op.catch(function (e) {
+            if (e && e.code === "invalid_argument") { canWrite = false; toggles.forEach(function (x) { x.classList.add("is-hidden"); }); }
+          }).then(function () { b.disabled = false; });
+        });
+      });
+      if (noteEl && PLAN !== TODAY) {
+        noteEl.textContent = "This plan is for " + dayText(PLAN) + "; the off-today marks are for " + dayText(TODAY) + ".";
+        noteEl.classList.remove("is-hidden");
+      }
+    }
+
+    store.collection("absences").onSnapshot(function (snap) {
+      var next = {}, ids = [];
+      snap.docs.forEach(function (d) {
+        var v = d.data() || {};
+        var name = String(v.person || "");
+        if (names.indexOf(name) === -1 || v.date !== TODAY || v.off === false || d.id !== TODAY + "-" + name) return;
+        next[name] = { by: String(v.by || ""), byName: String(v.byName || "").slice(0, 60) };
+        if (next[name].by && ids.indexOf(next[name].by) === -1) ids.push(next[name].by);
+      });
+      var withNames = (user && ids.length)
+        ? user.profiles(ids).then(function (ps) { ids.forEach(function (i) { nameCache[i] = (ps[i] && ps[i].name) || ""; }); }).catch(function () {})
+        : Promise.resolve();
+      withNames.then(function () {
+        Object.keys(next).forEach(function (n) { next[n].name = nameCache[next[n].by] || next[n].byName; });
+        marks = next;
+        render();
+      });
+    }, function () { toggles.forEach(function (x) { x.classList.add("is-hidden"); }); });
+  }
+})();
+</script>

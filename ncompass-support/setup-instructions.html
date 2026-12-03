@@ -1,0 +1,158 @@
+<title>Copilot Support Setup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; a status strip, then numbered setup steps (a real sequence), each a bordered block. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1c2230; --muted: #5b6577; --line: #d9dee7;
+  --accent: #2f5fa8; --accent-soft: #e6eefa; --ok: #1f7a4d; --ok-soft: #e3f4ea; --wait: #9a6200; --wait-soft: #fbf0d9;
+  --code-bg: #eef1f6;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161e; --surface: #1a202b; --fg: #e4e8ef; --muted: #9aa4b5; --line: #2c3442;
+  --accent: #7ea7e8; --accent-soft: #1f2d45; --ok: #6cc497; --ok-soft: #173326; --wait: #e0b25c; --wait-soft: #3a2d14;
+  --code-bg: #232a37; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161e; --surface: #1a202b; --fg: #e4e8ef; --muted: #9aa4b5; --line: #2c3442;
+  --accent: #7ea7e8; --accent-soft: #1f2d45; --ok: #6cc497; --ok-soft: #173326; --wait: #e0b25c; --wait-soft: #3a2d14;
+  --code-bg: #232a37; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--sans);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 760px; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.15rem; margin: 0; font-weight: 600; text-wrap: balance; }
+h3 { font-size: .95rem; margin: 0; font-weight: 600; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 65ch; }
+.label { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.status { display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.status .row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.status .row:first-child { border-top: 0; }
+.status .row > div { min-width: 0; }
+.status .who { color: var(--muted); font-size: .85rem; }
+.pill { font-size: .75rem; font-weight: 500; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.wait { background: var(--wait-soft); color: var(--wait); }
+.pill.you { background: var(--accent-soft); color: var(--accent); }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: step; }
+ol.steps > li { counter-increment: step; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; display: grid; gap: 10px; min-width: 0; }
+ol.steps > li > h2::before { content: counter(step) ". "; color: var(--accent); }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.codeblock { position: relative; background: var(--code-bg); border-radius: 6px; min-width: 0; }
+.codeblock pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: .82rem; line-height: 1.5; }
+.codeblock button { position: absolute; top: 6px; right: 6px; font: 500 .75rem var(--sans); color: var(--accent); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.codeblock button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 500; color: var(--muted); font-size: .8rem; }
+.tablewrap { overflow-x: auto; }
+.note { color: var(--muted); font-size: .9rem; }
+</style>
+
+<main>
+  <header style="display:grid;gap:8px">
+    <span class="label">Finde Solutions · internal</span>
+    <h1>Copilot Support Setup</h1>
+    <p class="lede">What has to be in place before Copilot Support can answer Support's questions on service jobs in Finde's own NCompass, in the order to do it. As of Thursday 26 November 2026, 12:45.</p>
+  </header>
+
+  <section style="display:grid;gap:10px" aria-labelledby="where">
+    <h2 id="where">Where it stands</h2>
+    <div class="status">
+      <div class="row"><div><h3>Support tool (watcher and tools)</h3><span class="who">Built on Rupert's PC; 55 tests pass; one end-to-end run on test data answered correctly (88,000 tokens)</span></div><span class="pill ok">Done</span></div>
+      <div class="row"><div><h3>Daily limit</h3><span class="who">3% of the weekly token budget, about 1,050,000 tokens or 7 to 12 questions a day</span></div><span class="pill ok">Set</span></div>
+      <div class="row"><div><h3>Access to Finde's NCompass, and job data going to the model</h3><span class="who">Approved by Rupert, 26 Nov</span></div><span class="pill ok">Approved</span></div>
+      <div class="row"><div><h3>NCompass API changes (card 24811, PR 4048)</h3><span class="who">Round 2 code review: Joe (task 24837). Then David tests (24838), then Joe merges (24815)</span></div><span class="pill wait">In review</span></div>
+      <div class="row"><div><h3>Deploy 24811 to Finde's NCompass server</h3><span class="who">After the merge, in the next build Finde's server takes</span></div><span class="pill wait">Waiting</span></div>
+      <div class="row"><div><h3>Steps 1 to 4 below</h3><span class="who">Can be done now, while 24811 finishes</span></div><span class="pill you">Rupert</span></div>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:14px" aria-labelledby="steps">
+    <h2 id="steps">Setup steps</h2>
+    <ol class="steps">
+      <li>
+        <h2>Create the Paula salesperson</h2>
+        <p>In Finde's NCompass, add a salesperson named <strong>Paula</strong>, the name Support know Copilot Support by. Support assign service jobs to Paula to ask a question, so make it easy to pick in the Assigned To list.</p>
+        <ul><li>Note its salesperson <strong>code</strong>; it goes in the tool's settings.</li></ul>
+      </li>
+      <li>
+        <h2>Create Paula's operator</h2>
+        <p>Add an operator (user) for the tool to sign in to the API with.</p>
+        <ul>
+          <li><strong>Default salesperson:</strong> Paula. The API credits every entry it adds to the operator's default salesperson, so this is what makes replies show as from Paula.</li>
+          <li><strong>Security:</strong> the lowest tier that can read service jobs, add entries and reassign. It needs nothing else.</li>
+          <li>Allowed to sign in through the API, with a long password of its own.</li>
+        </ul>
+      </li>
+      <li>
+        <h2>Optional: the two review statuses</h2>
+        <p>Only needed if a job should be able to stay on an engineer's queue while Copilot answers. Add two service job statuses, for example <strong>CoPaul Review</strong> and <strong>Calculus - Support work required</strong>. Make sure the status rules allow the second to follow the first.</p>
+        <ul><li>Note both status <strong>codes</strong>. Without them this way in stays switched off; assigning to Copilot Support still works.</li></ul>
+      </li>
+      <li>
+        <h2>Send me the settings, and set the three passwords on this PC</h2>
+        <p>Send these in chat. None of them is secret, and I'll put them in the tool's settings:</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Setting</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr><td>API address</td><td>The address of Finde's NCompass web services (the folder holding <code>NCompassApps.asmx</code> and <code>Authenticate.asmx</code>)</td></tr>
+            <tr><td>System ID</td><td>Finde's System ID, as API clients use it</td></tr>
+            <tr><td>Client type and workstation ID</td><td>The client type code and workstation the tool should sign in as</td></tr>
+            <tr><td>Paula's salesperson code</td><td>From step 1</td></tr>
+            <tr><td>Review and return status codes</td><td>From step 3, if you made them</td></tr>
+          </tbody>
+        </table></div>
+        <p>Then set the operator's sign-in details as your own Windows environment variables. Run this in PowerShell 7 on this PC. It asks for each value and hides what you type, so you never need to send them to anyone:</p>
+        <div class="codeblock"><button type="button" data-copy="envcode">Copy</button><pre id="envcode">[Environment]::SetEnvironmentVariable('NCSUPPORT_API_USER', (Read-Host "Paula's operator user name"), 'User')
+[Environment]::SetEnvironmentVariable('NCSUPPORT_API_PASSWORD', (Read-Host 'Operator password' -MaskInput), 'User')
+[Environment]::SetEnvironmentVariable('NCSUPPORT_API_SECRET', (Read-Host 'API client connect secret' -MaskInput), 'User')</pre></div>
+        <p class="note">The connect secret is the one your other API clients use when they sign in. Tell me when these are set; I start the tool from a fresh shell that picks them up, so nothing needs restarting.</p>
+      </li>
+      <li>
+        <h2>After 24811 is deployed: a dry run, then one watched question</h2>
+        <ul>
+          <li>I run a <strong>dry run</strong>. It signs in, lists the jobs assigned to Paula and shows the daily budget, without running the model or writing anything.</li>
+          <li>You assign <strong>one real Support question</strong> to Paula. I run a single pass and we read the reply together. It should be short, hidden on the job report, link the right KB page and go back to the person who assigned the job.</li>
+          <li>If the reply is right, I start the watcher. It checks every minute while this PC is on; questions asked while it's off wait until it starts again.</li>
+        </ul>
+      </li>
+      <li>
+        <h2>Tell Support how to use it</h2>
+        <ul>
+          <li>To ask: add the question as an entry on the service job, then assign the job to <strong>Paula</strong>. Name someone in the entry ("reply to Sam") if the answer should go to them.</li>
+          <li>If the review statuses exist: set the job to the review status and keep it assigned to yourself. It comes back at the return status.</li>
+          <li>Include the customer's NCompass build. Answers depend on the release.</li>
+          <li>Replies are short, link KB pages rather than copying them, and may include a read-only query to run on the customer's database.</li>
+          <li>Paula only reads and answers. She never changes data, settings, code or the KB. Anything that needs a change comes back as "Ask Paul to do this, using a card on DevOps."</li>
+          <li>Paula's replies are hidden on the job report, so customers never see them.</li>
+          <li>Entries can't be added to completed or cancelled jobs unless <em>Allow Updates to Closed Service Jobs</em> is Yes, so ask on open jobs.</li>
+        </ul>
+      </li>
+    </ol>
+  </section>
+
+  <section style="display:grid;gap:8px" aria-labelledby="optional">
+    <h2 id="optional">Optional, any time</h2>
+    <ul>
+      <li><strong>A view-only KB login for the tool.</strong> At present it searches the KB with Cocoder's login, which can see staff-only books. A login with Support's own permissions would mean it only links pages Support can open.</li>
+      <li><strong>The daily limit</strong> is one number in the tool's settings; tell me if 3% turns out too tight or too loose.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var el = document.getElementById(btn.getAttribute('data-copy'));
+    var text = el.textContent;
+    function selectIt() { var r = document.createRange(); r.selectNodeContents(el); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+    try {
+      navigator.clipboard.writeText(text).then(function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); }, selectIt);
+    } catch (e) { selectIt(); }
+  });
+});
+</script>

@@ -1,0 +1,8 @@
+const fs=require('fs');const path=require('path');const d=process.argv[2];
+const files=fs.readdirSync(d).filter(f=>f.endsWith('.html'));
+const bad=[[/<img\b/i,'img'],[/<h1\b/i,'h1'],[/<script\b/i,'script'],[/<style\b/i,'style'],[/\sstyle=/i,'inline-style'],[/\.vb\b/,'.vb'],[/\bfrm[A-Z]\w+/,'frmName'],[/\b(Public|Private)\s+(Function|Sub|Class)\b/,'code'],[/^\s*#{1,6}\s/m,'md-heading'],[/\*\*[^*]+\*\*/,'md-bold'],[/```/,'md-fence'],[/\b(SELECT|INSERT|UPDATE)\s+\w+.*\bFROM\b/,'sql']];
+const req=['Overview','Setting up','Booking','Tracking','Errors','Related'];
+console.log('file | words | h2s | missing | flags | links');
+for(const f of files){const s=fs.readFileSync(path.join(d,f),'utf8');const text=s.replace(/<[^>]+>/g,' ');const words=text.split(/\s+/).filter(Boolean).length;const h2=[...s.matchAll(/<h2[^>]*>(.*?)<\/h2>/gis)].map(m=>m[1].replace(/<[^>]+>/g,'').trim());const missing=req.filter(r=>!h2.some(h=>h.toLowerCase().startsWith(r.toLowerCase())));const flags=bad.filter(([re])=>re.test(s)).map(([,n])=>n);const links=[...s.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);const ext=links.filter(l=>!/kb\.findesolutions\.com/.test(l));console.log(f,'|',words,'|',h2.length,'|',missing.join(',')||'-','|',flags.join(',')||'-','|',links.length+(ext.length?' ext:'+ext.slice(0,3).join(' '):''));}
+console.log('\n=== index files ===');
+for(const f of fs.readdirSync(d).filter(f=>/^index-.*\.json$/.test(f))){let arr;try{arr=JSON.parse(fs.readFileSync(path.join(d,f),'utf8'))}catch(e){console.log(f,'INVALID JSON',e.message);continue}for(const x of arr)console.log(f,'|',x.slug,'|',x.name,'|',x.enum,x.enumValue,'| existing:',x.existingPage,'| file:',x.file?path.basename(x.file):null,'| unknowns:',(x.unknowns||[]).length);}

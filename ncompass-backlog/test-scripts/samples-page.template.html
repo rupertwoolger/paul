@@ -1,0 +1,302 @@
+<title>Test Script Samples</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column; the runner mock-up and the four scripts sit in tabbed panels below the format rules. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --sunk: #eef1f4;
+  --ink: #1d2330;
+  --muted: #5d6677;
+  --rule: #d9dee6;
+  --accent: #1f5f7a;
+  --accent-soft: #e2eef3;
+  --pass: #2f7d4f;
+  --fail: #b3362f;
+  --warn: #9a6200;
+  --shot: #275ea8; --shot-bg: #e4ecf8;
+  --file: #6b4aa8; --file-bg: #ede7f7;
+  --sql: #8a5a00; --sql-bg: #f6ecd9;
+  --chg: #a4471a; --chg-bg: #f8e6dc;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --surface: #1a2029; --sunk: #222a35; --ink: #e4e8ee; --muted: #9aa4b3; --rule: #313a47;
+  --accent: #6fb3cf; --accent-soft: #1d3440; --pass: #6cc28f; --fail: #f08a82; --warn: #e3b25c;
+  --shot: #8fb6ee; --shot-bg: #1f2c40; --file: #b9a2ea; --file-bg: #2a2340; --sql: #e3b25c; --sql-bg: #352a17;
+  --chg: #f0a178; --chg-bg: #3a2519; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --surface: #1a2029; --sunk: #222a35; --ink: #e4e8ee; --muted: #9aa4b3; --rule: #313a47;
+  --accent: #6fb3cf; --accent-soft: #1d3440; --pass: #6cc28f; --fail: #f08a82; --warn: #e3b25c;
+  --shot: #8fb6ee; --shot-bg: #1f2c40; --file: #b9a2ea; --file-bg: #2a2340; --sql: #e3b25c; --sql-bg: #352a17;
+  --chg: #f0a178; --chg-bg: #3a2519; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 36px; }
+h1, h2, h3, h4 { text-wrap: balance; margin: 0; line-height: 1.25; }
+h1 { font-size: 30px; }
+h2 { font-size: 21px; }
+h3 { font-size: 16px; }
+h4 { font-size: 15px; }
+p { margin: 0; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--sunk); padding: 1px 4px; border-radius: 3px; }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+.lede { color: var(--muted); max-width: 68ch; margin-top: 8px; }
+.intro { display: grid; gap: 6px; }
+
+.block { display: grid; gap: 14px; }
+.block > p { max-width: 70ch; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+.rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rules li { display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.rules li:last-child { border-bottom: 0; }
+.rules .k { font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); padding-top: 2px; }
+@media (max-width: 480px) { .rules li { grid-template-columns: 1fr; gap: 2px; } }
+
+table.decisions { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table-scroll { overflow-x: auto; }
+table.decisions th, table.decisions td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.decisions th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+table.decisions td:first-child { font-weight: 700; white-space: nowrap; }
+.open { color: var(--warn); font-weight: 700; }
+
+/* Runner mock-up: drawn as a Windows tool window, because that is what it will be. */
+.runner { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+.runner .titlebar { background: var(--accent); color: #fff; font-size: 13px; padding: 6px 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.runner .body { display: grid; grid-template-columns: 190px 1fr; min-height: 380px; }
+@media (max-width: 700px) { .runner .body { grid-template-columns: 1fr; } .runner .nav { display: none; } }
+.runner .nav { background: var(--sunk); border-right: 1px solid var(--rule); padding: 12px 0; font-size: 13px; }
+.runner .nav .g { padding: 8px 14px 4px; font-weight: 700; color: var(--muted); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.runner .nav .t { padding: 4px 14px; display: flex; gap: 8px; align-items: center; }
+.runner .nav .t.cur { background: var(--accent-soft); font-weight: 700; }
+.dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; }
+.dot.pass { background: var(--pass); border-color: var(--pass); }
+.dot.fail { background: var(--fail); border-color: var(--fail); }
+.runner .main { padding: 16px 18px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.runner .where { font-size: 12.5px; color: var(--muted); }
+.result-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rbtn { font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 4px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.rbtn:focus-visible, .vs:focus-visible, [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rbtn.capture { border-color: var(--shot); color: var(--shot); font-weight: 700; cursor: default; }
+.rbtn.capture kbd { color: var(--shot); border-color: var(--shot); }
+.rbtn[aria-pressed="true"].pass { background: var(--pass); border-color: var(--pass); color: #fff; }
+.rbtn[aria-pressed="true"].fail { background: var(--fail); border-color: var(--fail); color: #fff; }
+.rbtn[aria-pressed="true"].blocked { background: var(--warn); border-color: var(--warn); color: #fff; }
+.rbtn[aria-pressed="true"].skip { background: var(--muted); border-color: var(--muted); color: #fff; }
+.evidence { border: 1px dashed var(--shot); background: var(--shot-bg); border-radius: 5px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13.5px; }
+.evidence .ev-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.evidence .ev-actions span { border: 1px solid var(--rule); background: var(--surface); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
+.target { display: flex; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; }
+.finder { width: 30px; height: 30px; border-radius: 4px; border: 1px solid var(--shot); color: var(--shot); display: grid; place-items: center; flex: none; cursor: crosshair; }
+kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; margin-left: 4px; color: var(--muted); }
+.thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.thumb { width: 120px; height: 72px; border-radius: 3px; border: 1px solid var(--rule); background: linear-gradient(var(--sunk) 0 14px, var(--surface) 14px); position: relative; font-size: 11px; color: var(--muted); display: flex; align-items: flex-end; padding: 4px 6px; }
+.fail-detail { display: grid; gap: 8px; font-size: 13.5px; }
+.fail-detail[hidden] { display: none; }
+.fake-input { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; background: var(--surface); color: var(--muted); min-height: 32px; }
+.runner .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--rule); padding-top: 12px; font-size: 13px; color: var(--muted); }
+.runner .foot .nextbtn { color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; padding: 4px 12px; }
+.caption { font-size: 13px; color: var(--muted); max-width: 70ch; }
+
+/* Tabs for the four scripts */
+[role="tablist"] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+@media (max-width: 760px) { [role="tablist"] { grid-template-columns: 1fr 1fr; } }
+[role="tab"] { font: inherit; text-align: left; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); border-radius: 5px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; min-width: 0; }
+[role="tab"][aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.tab-id { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+.tab-title { font-size: 13px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.panel { display: grid; gap: 18px; margin-top: 16px; }
+.view-switch { display: flex; gap: 0; border: 1px solid var(--rule); border-radius: 5px; width: max-content; max-width: 100%; overflow: hidden; }
+.vs { font: inherit; font-size: 13px; border: 0; background: var(--surface); color: var(--muted); padding: 6px 12px; cursor: pointer; }
+.vs.on { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+.view { display: grid; gap: 18px; min-width: 0; }
+.script-head { display: grid; gap: 6px; }
+.build { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.stats { font-size: 13.5px; font-weight: 700; }
+.blurb { color: var(--muted); max-width: 72ch; background: var(--sunk); border-radius: 5px; padding: 10px 12px; }
+
+.sec { display: grid; gap: 10px; }
+.sec > h3 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--accent); padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.sec-changed { background: var(--chg-bg); border-radius: 6px; padding: 12px 14px; }
+.sec-changed > h3 { color: var(--chg); border-color: transparent; padding-bottom: 0; }
+.test { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.test.proc { border-style: dashed; }
+.test header { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.tid { font-family: var(--font-mono); color: var(--accent); margin-right: 8px; font-size: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+.chip.ev-screenshot { background: var(--shot-bg); color: var(--shot); font-weight: 700; }
+.chip.ev-file { background: var(--file-bg); color: var(--file); font-weight: 700; }
+.chip.ev-sql { background: var(--sql-bg); color: var(--sql); font-weight: 700; }
+.chip.changed { background: var(--chg-bg); color: var(--chg); font-weight: 700; }
+.chip.time { font-family: var(--font-mono); font-size: 11.5px; }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ol.steps > li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; }
+.n { font-family: var(--font-mono); font-size: 13px; color: var(--muted); text-align: right; padding-top: 1px; }
+.step-body { display: grid; gap: 6px; min-width: 0; }
+.see { border-left: 3px solid var(--pass); padding: 2px 0 2px 10px; }
+.label { display: block; font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.see .label { color: var(--pass); }
+.before, .rerun { background: var(--sunk); border-radius: 4px; padding: 6px 10px; font-size: 14px; }
+.rerun { background: transparent; padding: 0; }
+.rerun .label { color: var(--chg); }
+ul.check, ul.bullets { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+ul.check li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; min-width: 0; }
+.box { width: 14px; height: 14px; border: 1.5px solid var(--muted); border-radius: 3px; margin-top: 4px; }
+ul.bullets li { padding-left: 16px; position: relative; }
+ul.bullets li::before { content: ""; position: absolute; left: 3px; top: 0.7em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+pre.code { margin: 0; background: var(--sunk); border-radius: 4px; padding: 10px 12px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; }
+pre.code code { background: none; padding: 0; font-size: inherit; }
+pre.raw { white-space: pre; max-height: 70vh; }
+@media (prefers-reduced-motion: no-preference) { [role="tab"], .rbtn, .vs { transition: background-color .15s, border-color .15s; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <span class="eyebrow">NCompass Test Tools · guided testing · for review</span>
+    <h1>Test Script Samples</h1>
+    <p class="lede">Four real cards rewritten in the proposed Test Script format, to check before the backlog-run skill or the runner is changed. Each tab shows the script as a tester would read it, and exactly as it would be stored in the card's new Test Script field.</p>
+  </header>
+
+  <section class="block">
+    <h2>The format</h2>
+    <div class="cols">
+      <ul class="rules">
+        <li><span class="k"># title</span><span>The card number and title, then a <strong>Build:</strong> line with the build to test, the round and the total time.</span></li>
+        <li><span class="k">## Changed…</span><span>Later rounds only. What changed and why, and a <strong>Re-run:</strong> line listing the test IDs, so the runner can offer "changed tests only".</span></li>
+        <li><span class="k">## Before you start</span><span>A tick list. The runner shows it first and will not start until every item is ticked.</span></li>
+        <li><span class="k">## Test data</span><span>Named records (P1, P2…) the tests refer to, set up once.</span></li>
+        <li><span class="k">## Procedures</span><span>A routine used by several tests, written once and called by its name in bold (22271's "Run the sweep now").</span></li>
+      </ul>
+      <ul class="rules">
+        <li><span class="k">## Group A</span><span>Up to five tests. The runner shows one group at a time.</span></li>
+        <li><span class="k">### T1 title</span><span>IDs are never renumbered. A new test takes the next number, and a removed one is marked retired.</span></li>
+        <li><span class="k">Evidence:</span><span><strong>screenshot</strong>, <strong>file</strong>, <strong>sql</strong> or none, then an estimated time and any "Changed in round N" tag. A <strong>Before:</strong> line can add set-up for one test.</span></li>
+        <li><span class="k">1. step</span><span>One action per step. <strong>You should see:</strong> goes on the next line, and every test ends with at least one.</span></li>
+        <li><span class="k">## Notes…</span><span>What was not run before testing, and where to look if a test fails.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Decided so far</h2>
+    <div class="table-scroll">
+    <table class="decisions">
+      <thead><tr><th>Decision</th><th>Answer</th></tr></thead>
+      <tbody>
+        <tr><td>Where the script lives</td><td>The new <strong>Test Script</strong> field on PBIs and Bugs. Notes for Testing shrinks to where to test, the risk areas, and a pointer to the script.</td></tr>
+        <tr><td>Where results go</td><td>The <strong>Test Results</strong> field on the Test task, with screenshots attached to that task.</td></tr>
+        <tr><td>Result per</td><td>Test, with the step that failed picked on a Fail or Blocked.</td></tr>
+        <tr><td>Screenshots</td><td>Asked for on Pass and on Fail for screenshot tests. The tester can skip only by typing a reason.</td></tr>
+        <tr><td>HTML evidence report</td><td>Made and attached for the final passing round only.</td></tr>
+        <tr><td>Who writes scripts</td><td>Cocoder only. A card written by hand can get one by sending Cocoder a "Write Test Script" task. Cards without a script use the runner's simple mode.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>How the runner shows a group</h2>
+    <p>A mock-up of 22996, Group A, Test 1, with a Fail recorded. The left-hand list shows each test's result so far. The panel is part of the Test queue area, and it opens with Start guided test once a card is taken.</p>
+    <div class="runner" aria-label="Runner mock-up">
+      <div class="titlebar"><span>NCompass Test Tools v1.23 · Test queue</span><span>22996 · Round 1 · Build 1119PR3901</span></div>
+      <div class="body">
+        <nav class="nav" aria-label="Tests in this script">
+          <div class="g">Before you start</div>
+          <div class="t"><span class="dot pass"></span>4 of 4 ticked</div>
+          <div class="g">Group A · blank boxes</div>
+          <div class="t cur"><span class="dot fail" id="mock-dot"></span>T1 New setup</div>
+          <div class="t"><span class="dot"></span>T2 Some filled</div>
+          <div class="t"><span class="dot"></span>T3 Templates grid</div>
+          <div class="t"><span class="dot"></span>T4 Earlier build</div>
+          <div class="g">Group B · regression</div>
+          <div class="t"><span class="dot"></span>T5 – T8</div>
+        </nav>
+        <div class="main">
+          <div>
+            <div class="where">Group A of 2 · Test 1 of 8 · about 10 min · started 10:14</div>
+            <h3 style="font-size:18px;margin-top:4px">T1 Blank boxes on a new setup</h3>
+          </div>
+          <ol class="steps">
+            <li><span class="n">3</span><div class="step-body"><p>Type 10.00 in Item Charges box 1, leave boxes 2, 3 and Further empty, and click <em>Save</em>.</p></div></li>
+            <li><span class="n">4</span><div class="step-body"><p>Close the record and open it again on the Carrier Costings tab.</p><p class="see"><span class="label">You should see</span>10.00 in box 1, and boxes 2, 3 and Further empty - not 0.00 and not -999999.99.</p></div></li>
+            <li><span class="n">5</span><div class="step-body"><p>Book and complete a field call on that carrier service level with two stock items.</p></div></li>
+          </ol>
+          <div class="result-row" role="group" aria-label="Capture and result">
+            <span class="rbtn capture">Capture &amp; Pass <kbd>Ctrl+Alt+P</kbd></span>
+            <span class="rbtn capture">Capture &amp; Fail <kbd>Ctrl+Alt+F</kbd></span>
+            <span class="rbtn capture">Capture <kbd>Ctrl+Alt+S</kbd></span>
+          </div>
+          <div class="result-row" role="group" aria-label="Result">
+            <button type="button" class="rbtn pass" aria-pressed="false" id="r-pass">Pass</button>
+            <button type="button" class="rbtn fail" aria-pressed="true" id="r-fail">Fail</button>
+            <button type="button" class="rbtn blocked" aria-pressed="false" id="r-blocked">Blocked</button>
+            <button type="button" class="rbtn skip" aria-pressed="false" id="r-skip">Skip</button>
+          </div>
+          <div class="fail-detail" id="fail-detail">
+            <div><span class="label">Failed at step</span><div class="fake-input">4 - Close the record and open it again…</div></div>
+            <div><span class="label">What happened (required)</span><div class="fake-input">Box 3 shows 0.00 after reopening, boxes 2 and Further are empty.</div></div>
+          </div>
+          <div class="evidence">
+            <strong>Screenshot needed for this test</strong>
+            <div class="target"><span class="finder" title="Drag onto the window to capture" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.6"/></svg></span><span><span class="label">Capturing</span>NCompass.exe · "Salesperson/Engineers" · started by Test Tools</span></div>
+            <div class="ev-actions"><span>Capture in 3 s</span><span>Paste <kbd>Ctrl+V</kbd></span><span>Add a file…</span><span>Skip, with a reason</span></div>
+            <div class="thumbs"><div class="thumb">T1-s4-r1.png</div></div>
+          </div>
+          <div class="foot"><span>Saved to the Test task at 10:26</span><span class="nextbtn">Next test ›</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">Screenshots: Test Tools captures the NCompass it started without being told which window to use. For any other app, such as a browser showing the website's admin pages, ServerGui or an emulator, drag the crosshair onto that window once. A tool with no window of its own, like the Sync Tool, is tested through what it changes: a screenshot of that, or its log as a file. Capture grabs that window and any dialogs it has open, and nothing else on the screen. Ctrl+Alt+S works while the app under test has focus, so a menu or tooltip the test is about stays open. Paste (Ctrl+V) adds an image from the clipboard, for example from Win+Shift+S.</p>
+    <p class="caption">One click per screenshot test: <strong>Capture &amp; Pass</strong> captures the app under test, records a Pass, saves and moves to the next test. Its thumbnail stays on screen with an Undo for a few seconds, and any earlier test can be reopened from the list on the left. <strong>Capture &amp; Fail</strong> captures and records a Fail, then asks only for the note, with the failed step already set to the last step checked. <strong>Capture</strong> adds another screenshot and stays on the test. While a test runs, Test Tools can shrink to a slim bar that stays on top of other windows. Clicking it leaves the keyboard in the app under test.</p>
+    <p class="caption">After each test the runner writes that test's line into Test Results and uploads its screenshots, so a run can stop and carry on later. Finish shows a summary. If everything passed, it offers to close the Test task and attaches the HTML evidence report. If anything failed, it fills in the fix task with the numbered defects and their screenshots.</p>
+  </section>
+
+  <section class="block">
+    <h2>The four samples</h2>
+    <div role="tablist" aria-label="Sample scripts"><!--TABS--></div>
+    <!--PANELS-->
+  </section>
+</div>
+
+<script>
+(function () {
+  var tabs = document.querySelectorAll('[role="tab"]');
+  function show(id) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.id === id;
+      t.setAttribute('aria-selected', on);
+      document.getElementById('panel-' + t.dataset.id).hidden = !on;
+    });
+    try { localStorage.setItem('tss-tab', id); } catch (e) {}
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.id); }); });
+  var wanted = (location.hash || '').replace('#s', '');
+  var saved = null; try { saved = localStorage.getItem('tss-tab'); } catch (e) {}
+  if (wanted && document.getElementById('panel-' + wanted)) show(wanted); else if (saved && document.getElementById('panel-' + saved)) show(saved);
+
+  document.querySelectorAll('.panel').forEach(function (p) {
+    p.querySelectorAll('.vs').forEach(function (b) {
+      b.addEventListener('click', function () {
+        p.querySelectorAll('.vs').forEach(function (x) { x.classList.toggle('on', x === b); });
+        p.querySelector('.view-read').hidden = b.dataset.view !== 'read';
+        p.querySelector('.view-raw').hidden = b.dataset.view !== 'raw';
+      });
+    });
+  });
+
+  var dot = document.getElementById('mock-dot'), detail = document.getElementById('fail-detail');
+  ['pass', 'fail', 'blocked', 'skip'].forEach(function (k) {
+    document.getElementById('r-' + k).addEventListener('click', function () {
+      ['pass', 'fail', 'blocked', 'skip'].forEach(function (j) { document.getElementById('r-' + j).setAttribute('aria-pressed', j === k); });
+      detail.hidden = !(k === 'fail' || k === 'blocked');
+      dot.className = 'dot' + (k === 'pass' ? ' pass' : k === 'fail' ? ' fail' : '');
+    });
+  });
+})();
+</script>
