@@ -35,6 +35,7 @@ $excludeFiles = @(
 $backlogInclude = @(
   '*.js', '*.mjs', '*.cjs', '*.ts', '*.ps1', '*.psm1', '*.psd1', '*.py', '*.sh', '*.cmd', '*.bat', '*.cs',
   '*.yaml', '*.yml', 'package.json', 'tsconfig.json', '*.template.html',
+  'checkpoint-header.sql', 'rollback-spotcheck.sql',
   'release-runway-style.html', 'release-runway-script.html',
   'implement-brief-common.md', 'session-crons.md', 'spec-stage-handover.md', 'FORMAT.md',
   'AUTOMATED-TESTING-TASK.md', 'routine.md', 'nightly-brief.md', 'README.md'
