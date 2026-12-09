@@ -144,7 +144,8 @@ function snapshot(inbox, prinbox, query) {
   return {
     // Keyed on the change, not the task (9 Dec 2026): a task handed back to the bot a second time - a reopened
     // send-back, a Queries task answered again - must wake the session, not wait for the heartbeat.
-    inbox: (inbox.items || []).map(x => `${x.taskId}@${x.changedDate}`),
+    // handedOverDate (9 Dec 2026): the hand-over, not the last change - the status script's 10-minute queue note must not re-wake.
+    inbox: (inbox.items || []).map(x => `${x.taskId}@${x.handedOverDate || x.changedDate}`),
     prinbox: (prinbox.items || []).map(x => `${x.pullRequestId}#${x.threadId}`),
     untagged: q.untagged, ready: q.ready,
   };

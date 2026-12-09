@@ -85,20 +85,13 @@ Nothing from the card's own description goes in - he can open the card. Nothing 
 in as a question. Write the outcome in plain words a reader who did not watch the tick understands:
 "Delivered to Ian for review" beats "cocoder-review".
 
-## The Cocoder Now page - `status/now` (Joe's view, 21 Oct 2026)
+## The Cocoder Now page - RETIRED 9 Dec 2026
 
-A second page, `https://claude.ai/artifact/NpcAiTaanPqurH1zw8b5PW`, shows Joe what the loop is working on. Its
-one document `status/now` is written **in the same step as `status/queue`, on every tick, quiet ticks included**
-(a quiet tick updates only `updatedAt`). The page says "loop not seen recently" after 90 minutes, so a skipped
-write reads as a dead loop. It went unwritten for 4.5 hours on 27 Oct, because this rule lived only in memory.
-
-`ArtifactData update`, pinned with `if_version`, with these fields:
-- `updatedAt`: taken from the clock, never guessed.
-- `working: [{cardId, title, kind, startedAt, detail}]`: set when a build agent starts, cleared when it hands back.
-- `queue: [{cardId, title}]`: the pick order.
-- `held: [{cardId, title, waitingFor}]`: update the entries that changed. An `update` **replaces the whole array**,
-  so send the full list, never only the changed rows.
-- `note`: one plain line.
+`https://claude.ai/artifact/NpcAiTaanPqurH1zw8b5PW` now only points to the DEV Status dashboard. Never write
+`status/now` again. It went stale five times because the model had to remember to write it. Its replacement, the
+dashboard's Markdown block, is written by `ncompass-backlog\paul-status.js` (scheduled task "Paul status",
+every 3 minutes) from the Claude Code hook events (`~\.claude\hooks\paul-status-hook.js`), the watcher's PID
+and DevOps. No session writes it.
 
 ## The Paul Board - Rupert's draft kanban (28 Oct 2026)
 

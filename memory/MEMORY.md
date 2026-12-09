@@ -36,14 +36,14 @@
 - [Tick between direct requests](tick-between-direct-requests.md) — watcher never re-wakes for seen cards
 - Tick rules: [3c misses open PRs](backlog-already-fixed-check-misses-open-prs.md); [Drain before waiting](backlog-run-drain-before-wait.md); [Triage every tick](backlog-run-triage-every-tick.md); [CV + Done sweeps](coding-version-sweep.md) — CVSET picked a revert PR's 11.20 for 23259 (9 Dec)
 - Loop: [Wake-ups](loop-wakeup-rollover.md) — backlog-watch.js, no 5-min cron; [Re-arm on every wake](watcher-rearm-after-every-wake.md) — run_in_background, never `&`; missed 8 Dec 15:33-9 Dec 08:28; [Holds](holds-and-answered-checks.md); [Scratch in triage-tmp](loop-scratch-files-in-backlog-tmp.md); [Idle compaction](idle-compaction-check.md)
-- Pages: [Run Log](cocoder-run-log-artifact.md); [Status every tick](run-log-status-every-tick.md); [Decision Queue](cocoder-decision-queue-artifact.md); [Now page](cocoder-now-page.md); [Paul Board](cocoder-kanban-board.md)
+- Pages: [Run Log](cocoder-run-log-artifact.md); [Status every tick](run-log-status-every-tick.md); [Decision Queue](cocoder-decision-queue-artifact.md); [Now page](cocoder-now-page.md) - RETIRED; [Paul status dashboard + front desk, 6 agents](paul-status-dashboard.md) - script-written, never the session; [Paul Board](cocoder-kanban-board.md)
 - [Manifest/stamp standing approval](manifest-stamp-standing-approval.md); [Release Runway 6pm job](release-runway-6pm-weekday-job.md)
 - Usage: [Budget log reads high](budget-estimate-overstates-usage.md); [Up to 100%, never past](usage-limit-up-to-100-before-reset.md)
 
 ## Subagents and build checks
 - Briefs: [Name the helper](subagent-brief-no-prescribed-fix.md); [agent-brief.md](agent-brief-reference.md); [Effort policy](agent-effort-policy.md)
 - Agent rules: [Own scratch folders](parallel-agents-scratch-folders.md); [Notes proposed only](build-subagents-propose-notes-only.md); [Report refused writes](subagent-report-files-refused.md)
-- [Rules check before push](rules-check-before-push.md) — RULES-CHECK READY, then pretest, then resume; [Run new SQL](rules-check-run-new-sql.md); [Rules from the target branch](rules-check-read-rules-from-target-branch.md) — not this checkout's old CLAUDE.md (23524); [WebUI at phone width](webui-phone-width-rule.md) — 360px touch check + screenshots or not ready
+- [Rules check before push](rules-check-before-push.md) — RULES-CHECK READY, then pretest, then resume; [Run new SQL](rules-check-run-new-sql.md); [Rules from the target branch](rules-check-read-rules-from-target-branch.md) — not this checkout's old CLAUDE.md (23524); [WebUI width rule](webui-phone-width-rule.md) — phone by default unless the card says otherwise; query if hard; narrow screenshots or not ready
 - [Fix PR conflicts proactively](proactive-pr-conflict-merges.md); [Review against Coding Version branch](review-against-coding-version-branch.md); [Code-review task reuse](task-code-review-reuse-changes-state.md)
 
 ## Cards, notes, specs

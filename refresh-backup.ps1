@@ -33,7 +33,7 @@ $excludeFiles = @(
 
 # Code and config file types copied from ncompass-backlog, which is otherwise mostly card data.
 $backlogInclude = @(
-  '*.js', '*.mjs', '*.cjs', '*.ts', '*.ps1', '*.psm1', '*.psd1', '*.py', '*.sh', '*.cmd', '*.bat', '*.cs',
+  '*.js', '*.mjs', '*.cjs', '*.ts', '*.ps1', '*.psm1', '*.psd1', '*.py', '*.sh', '*.cmd', '*.bat', '*.cs', '*.vbs',
   '*.yaml', '*.yml', 'package.json', 'tsconfig.json', '*.template.html',
   'checkpoint-header.sql', 'rollback-spotcheck.sql',
   'release-runway-style.html', 'release-runway-script.html',
@@ -45,6 +45,8 @@ $sources = @(
   @{ Src = Join-Path $claude 'ncompass-backlog'; Dst = 'ncompass-backlog'; Include = $backlogInclude },
   @{ Src = Join-Path $claude 'ncompass-support'; Dst = 'ncompass-support'; Include = @('*') },
   @{ Src = Join-Path $claude 'skills';           Dst = 'skills';           Include = @('*') },
+  # Claude Code hooks (9 Dec 2026: paul-status-hook.js feeds the DEV Status dashboard). settings.json itself stays out.
+  @{ Src = Join-Path $claude 'hooks';            Dst = 'hooks';            Include = @('*.js') },
   @{ Src = Join-Path $claude 'projects\c--Users-RupertWoolger-source-repos-NCompass-Advanced-Retail\memory'; Dst = 'memory'; Include = @('*') }
 )
 

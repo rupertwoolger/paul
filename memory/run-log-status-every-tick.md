@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: b18fa1fe-1050-432d-b922-297b83364fd3
-  modified: 2026-10-29T10:50:38.238Z
+  modified: 2026-12-09T17:37:46.801Z
 ---
 
 On every tick that does anything, update the Cocoder Run Log (https://claude.ai/artifact/9tBf7omhk3aG7Xup5hv2nC):
@@ -30,3 +30,5 @@ Use the real local time in `at`. Never estimate it: run Get-Date right before th
 **29 Oct, fourth lapse:** from 19:05 on the 28th until 10:50 on the 29th, status/queue was never written: about 50 quiet ticks updated nothing on the Run Log. Several entries and DQ actionedAt values were also stamped 5-12 minutes in the future, because the time was guessed from the last tick. The fix is the same every time: run Get-Date in the same call as the tick script, and write status/queue on every tick.
 
 **23 Nov, fifth lapse:** after a context compaction the session ran only the tick + watcher for a week; status/queue sat at 16 Nov and Cocoder Now's status/now at 10 Nov until Rupert asked. Fix that does not rely on memory: tick.ps1 now ends with a `QUERY-STATUS ...` line (it starts with QUERY so the standing tick grep shows it) giving minutes since `tick/statuspages.json`. After writing BOTH pages run `node C:/Users/RupertWoolger/.claude/ncompass-backlog/tick/stamp-status.js`. A stamp older than the last tick means the pages are stale.
+
+**9 Dec 2026:** Cocoder Now is retired, so a tick writes only the Run Log `status/queue`. Joe's view is the DEV Status dashboard block, written by a script ([[paul-status-dashboard]]).

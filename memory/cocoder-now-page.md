@@ -1,11 +1,11 @@
 ---
 name: cocoder-now-page
-description: "Joe's 'Cocoder Now' artifact (what the loop is working on, last refresh, queue card numbers): write db status/now every working tick; plus Rupert's DevOps query 'Cocoder - now' (21 Oct 2026)"
+description: "RETIRED 9 Dec 2026 - Joe's Cocoder Now page now only links to the DEV Status dashboard; never write status/now (see paul-status-dashboard)"
 metadata:
   node_type: memory
   type: project
   originSessionId: b18fa1fe-1050-432d-b922-297b83364fd3
-  modified: 2026-10-21T06:45:21.050Z
+  modified: 2026-12-09T17:37:45.546Z
 ---
 
 Joe asked (21 Oct 2026) for a simple page showing what the loop is working on, when it started or last refreshed, and which card numbers are still in its queue. It must stay cheap to maintain.
@@ -31,3 +31,5 @@ It cannot see Billing holds or the saved query's open-child-task rule, so it can
 Related: [[run-log-status-every-tick]], [[cocoder-run-log-artifact]].
 
 **27 Oct 2026:** the page went 4.5 hours without an update, and Rupert asked for it to be fixed. The rule existed only here, in memory, so a new session never saw it. It is now in the backlog-run skill: SKILL.md step 3 and references/run-log.md. Write `status/now` with `status/queue` on every tick. `held` is replaced whole on update, so always send the full list.
+
+**RETIRED 9 Dec 2026.** After the fifth stale spell the page was replaced by the DEV Status dashboard block, which a scheduled task writes from hooks and DevOps with no session involved. The page now only links there. Never write `status/now`. See [[paul-status-dashboard]].

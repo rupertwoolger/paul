@@ -411,18 +411,24 @@ tasks on that version, the runway timeline, the next hotfix's BuildNumber): rela
 Run `devops-link inbox` from the worktree **before** the saved query, every tick. It lists the
 Tasks a person has assigned to *Copilot Coding* in *Ready to Start* - **tester questions first**,
 then the oldest hand-over first - each with its `kind`, its `action`, its `description` (the
-brief, as text) and its `parent` card (title, type, state, tags, assignee, Coding Version). A task
-the bot itself last changed is never listed, so the loop cannot pick up its own tasks, and neither
-is a `paul-questions` task: those are the fast lane's (*Tester questions fast lane*). The
+brief, as text) and its `parent` card (title, type, state, tags, assignee, Coding Version), plus
+`handedOverBy`/`handedOverDate` (who put it in Ready to Start on the bot, and when). A task the bot
+handed to itself is never listed, so the loop cannot pick up its own tasks - but a comment the bot
+adds while a person's task waits (the status job's 10-minute queue note) no longer hides it (9 Dec
+2026). Nor is a `paul-questions` task: those are the fast lane's (*Tester questions fast lane*). The
 `tester-question` action below is the old one-Task-per-question form from Test Tools 1.23, kept
 until none remain open.
 
-Work the inbox **to completion, back to back** - no `minMinutesBetweenItems` gap, no governor
-stretch - before any new-work pick. Re-run `devops-link inbox` after each item; a hand-over that
-arrived mid-drain is taken in the same pass. For each item, in order:
+**Take the whole inbox at once, first** (front desk - *Hard rules*): steps 1 and 2 for every item,
+then start each item's agent (step 3) in the background, up to the agent cap, before anything else
+the tick or Rupert's conversation needs - no `minMinutesBetweenItems` gap, no governor stretch, and
+before any new-work pick. An item that finishes in two or three tool calls (a one-line answer) may be
+done here instead. Re-run `devops-link inbox` as each agent reports; a hand-over that arrived since
+is taken the same way. A person sees In Progress within minutes and the queue note never fires.
+For each item, in order:
 
 1. **Record it before touching it**: `items\<parentId>.md` (`items\<taskId>.md` for a task with
-   no parent) gets `inbox: {taskId, kind, action, changedBy, changedDate}`, so a resumed tick
+   no parent) gets `inbox: {taskId, kind, action, handedOverBy, handedOverDate}`, so a resumed tick
    knows why it is on this card.
 2. **Take it**: `devops-link task <kind> <parentId> --state "In Progress"`, or `devops-link
    state <taskId> --state "In Progress"` when the kind is null or `tester-question`, or there is no
@@ -648,8 +654,10 @@ reads:
 - Cards with no estimates sort **after** estimated ones (within them, Fable-tier before
   Opus-tier when budgets are healthy, as before). Do not guess a missing estimate.
 
-**Every tick, quiet or not, also writes the Cocoder Now page's `status/now`** (Joe's view; fields and the
-whole-array rule in [references/run-log.md](references/run-log.md)). A missed write shows the loop as dead.
+**The Cocoder Now page is retired (9 Dec 2026) - never write `status/now`.** What Paul is doing and what is next
+is now the Markdown block on the DEV Status dashboard, written every 3 minutes by `paul-status.js` (scheduled task
+"Paul status") from the hook events, the watcher and DevOps. This session never writes it; if it looks wrong,
+fix the script, not the block.
 
 **Once the order is settled, publish it**: replace the Run Log page's `status/queue` document with the
 ordered candidates, the untriaged cards, the waiting counts and any pause - the "Up next"
@@ -1702,8 +1710,14 @@ A single-card run stops here: report and end, with no wakeup scheduled and no ne
 
 ## Hard rules
 
-- One item at a time. Never parallel implementation subagents (shared `C:\Temp` build
-  output; devops-link session; limit pacing).
+- **Front desk, up to six agents at once (Rupert, 9 Dec 2026).** This session talks to Rupert, takes work and
+  hands it out; it does not do the work. Anything needing more than three or four tool calls - a fix round, a
+  build, a review, research, a measurement - goes to a background agent, so every turn stays short: new work is
+  only taken between turns, and long turns are why hand-overs waited until the evening (25 Nov-9 Dec: median pickup
+  19 min, but 1 in 4 waited over 2.5 hours). At most six agents run at once (`config.paulStatus.agentCap`; the
+  dashboard shows the count), never two on one card, each in its own worktree, building one at a time under
+  `C:\Temp\nc-build.lock`. Before starting a fifth or sixth, check tick's `tidy` free-space line: under ~20 GB,
+  clear idle `bin`/`obj` first. Approvals and questions for Rupert stay here - an agent asks through its report.
 - **One card, one branch, one pull request.** A card's work is not divided into several cards or
   several PRs, and a change is **never fanned out across release branches** as its own PR per
   release — the card's Coding Version names exactly one base branch (the schema branch for a

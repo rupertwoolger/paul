@@ -40,8 +40,10 @@ what reviewers have had to ask for: `$"..."` interpolation instead of `&`/`+` co
 a decision buried more than two blocks deep, or a result variable that is never built up, where the rule says
 return as soon as the answer is known (30 Nov; the older "If/ElseIf chain, not early returns" rule is gone - never
 cite it); `-999` written to the database; a new NCompassLib file missing from the `.vbproj`; `Try` in a method
-with `On Error`; a WebUI change with no phone-width (360/412px, touch) check and screenshots, or that breaks the
-phone rules in the WebUI presentation conventions (9 Dec, #25482). Check every rule, not just these.
+with `On Error`; a WebUI change with no narrow-width check and screenshots (360/412px touch for a phone page; ~800px
+for a card that says desktop only), or that breaks the WebUI width rule in the presentation conventions
+(9 Dec, #25482) - a page built desktop-only when neither the card nor an existing `requireHost('desktop')`
+route guard says so, with no query raised, is a finding; so is a new desktop-only page without that guard. Check every rule, not just these.
 
 Not findings: personal taste, anything no written rule covers, design choices, test coverage, wording of notes.
 If a line looks wrong but no rule says so, put it under "Not rules - worth a look" (at most five), never in the
