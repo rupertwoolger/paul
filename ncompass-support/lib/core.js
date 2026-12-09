@@ -77,8 +77,19 @@ const TRAIL_MARKERS = [
   /^sent from my (iphone|ipad|android|mobile|samsung)/i,
 ];
 const SIGN_OFF = /^(kind(est)? |best |warm(est)? |many )?(regards|thanks|thank you|cheers|ta)[,!.]*$/i;
+// An entry that IS a forwarded email or voicemail starts with its own From:/Sent:/To:/Subject: header block. Cutting at
+// that header left nothing, so Paula saw such entries as empty (SJ 267537, 3 Dec 2026): drop the leading header block
+// instead, and trim quoted history only below the real text.
+const HEADER_LINE = /^\s*(from|sent|date|to|cc|subject):/i;
 function trimEmailNoise(text, maxChars = 2000) {
   let lines = String(text || '').split('\n');
+  let first = 0;
+  while (first < lines.length && !lines[first].trim()) first++;
+  if (first < lines.length && /^\s*from:\s*\S/i.test(lines[first])) {
+    let end = first;
+    while (end < lines.length && HEADER_LINE.test(lines[end])) end++;
+    if (end - first >= 2) lines = lines.slice(end);
+  }
   let cut = lines.length;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i].trim();
@@ -317,7 +328,15 @@ function parseRunResult(text) {
   const body = lines.slice(0, idx).join('\n');
   const toM = /^\s*REPLY-TO:\s*(\d+)\s*$/im.exec(body);
   const rM = /^\s*REPLY:\s*\n?([\s\S]*)$/im.exec(body);
-  const reply = rM ? rM[1].trim() : null;
+  let reply = rM ? rM[1].trim() : null;
+  // Control lines written ABOVE "REPLY:" (CONFIDENCE, BUCKET, a DRAFT-EMAIL block) belong to the reply too: parseQueueExtras
+  // reads and strips them from it. 4 Dec 2026: a second look that put them first posted nothing ("no confidence").
+  if (reply && rM.index > 0) {
+    const pre = body.slice(0, rM.index);
+    const draft = /^[ \t]*DRAFT-EMAIL:[ \t]*\n[\s\S]*?\n[ \t]*END-DRAFT-EMAIL[ \t]*$/m.exec(pre);
+    const ctl = pre.split('\n').filter(l => /^[ \t]*(CONFIDENCE|BUCKET|WOULD-ESCALATE|CATEGORY):/i.test(l) && !(draft && draft[0].includes(l)));
+    if (ctl.length || draft) reply = [reply, ...ctl, draft ? draft[0] : ''].filter(Boolean).join('\n\n');
+  }
   // Escalation notes are often written as lines after the RESULT line ("RESULT: ESCALATE why. Notes so far:" then a
   // list) - keep those too, or the deeper look starts from nothing (27 Nov: notes arrived empty, Opus re-searched).
   const after = lines.slice(idx + 1).join('\n').trim();
@@ -353,6 +372,29 @@ function conversationIn(text) {
   const q = /(?:^|[.!:\n-]\s*)((?:can|could|would|will|do|did|does|have|has|is|are|was|were)\s+(?:you|they|the customer)\b[^?\n]{0,200}\?)/i.exec(t);
   return q ? q[1].trim().slice(0, 60) : null;
 }
+// Settings are named by their on-screen name only (Rupert, 4 Dec 2026): never "setting 106", "ncSettingID" or the
+// enum member name. Fenced blocks (queries may filter on the ID) are ignored. -> the text found, or null.
+function settingCodeIn(text, enumNames) {
+  const t = String(text || '').replace(/\r/g, '').replace(/^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm, '');
+  let m = /\bsettings?(?:\s+(?:id|code|no\.?|number))?\s*[#:]?\s*\d+\b/i.exec(t);
+  if (m) return m[0];
+  m = /\b(?:nc)?SettingID\b/i.exec(t);
+  if (m) return m[0];
+  if (enumNames && enumNames.size) for (const w of t.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []) if (enumNames.has(w)) return w;
+  return null;
+}
+// Member names of Public Enum ncSettingID in SettingEnums.vb -> Set.
+function settingEnumNames(vbText) {
+  const out = new Set(), lines = String(vbText || '').split(/\r?\n/);
+  let inEnum = false;
+  for (const l of lines) {
+    if (/^\s*Public\s+Enum\s+ncSettingID\b/i.test(l)) { inEnum = true; continue; }
+    if (inEnum && /^\s*End\s+Enum\b/i.test(l)) break;
+    const m = inEnum && /^\s*(?:<[^>]*>\s*)*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(l);
+    if (m && m[1].length >= 6) out.add(m[1]);
+  }
+  return out;
+}
 // Rounds of this job Paula has already answered: replied.json keys are "<jobCode>:<round>". A queue review
 // ("<jobCode>:Q") is not a round Support asked for, so it never counts towards the round limit.
 function priorRounds(replied, jobCode) { const p = String(jobCode) + ':'; return Object.keys(replied || {}).filter(k => k.startsWith(p) && k !== p + 'Q').length; }
@@ -362,12 +404,15 @@ function priorRounds(replied, jobCode) { const p = String(jobCode) + ':'; return
 // off), leaving out jobs that carry any of cfg.queue.excludeTagCodes. She reviews each such job once, posts her reply
 // hidden on the job, applies the job update mapped to her bucket (cfg.queue.buckets) when her confidence is at least
 // cfg.queue.minConfidenceForUpdate, and adds any draft customer email as a second hidden entry.
-const BUCKETS = ['ready', 'needs-info', 'deeper-code', 'experienced', 'bug-card', 'later-version', 'report-request', 'data-fix', 'no-action', 'web-team', 'planned-work'];
+const BUCKETS = ['ready', 'needs-info', 'add-attachments', 'deeper-code', 'experienced', 'bug-card', 'later-version', 'report-request', 'feature-request', 'data-fix', 'no-action', 'web-team', 'planned-work'];
 const CONFIDENCE = ['low', 'medium', 'high'];
 function queueOn(cfg) { const q = cfg && cfg.queue; return !!(q && Array.isArray(q.statusCodes) && q.statusCodes.length); }
 // Tags are only known when the API returned them (job.tags is an array); null means the API sent none at all.
-function queueEligible(job, cfg) {
+// opts.recheck: a job Paula reviewed from the queue, then an engineer assigned to her to look again (Rupert, 3 Dec
+// 2026 - e.g. after adding an email's attachments). It is at no queue status and is assigned to Paula by design.
+function queueEligible(job, cfg, opts = {}) {
   const q = cfg.queue || {}, api = cfg.api || {};
+  if (opts.recheck) return api.copilotSupportSalespersonCode != null && Number(job.assignedToCode) === Number(api.copilotSupportSalespersonCode) ? { ok: true } : { ok: false, why: 'no longer assigned to Paula' };
   const statuses = (q.statusCodes || []).map(Number);
   const excluded = new Set((q.excludeTagCodes || []).map(Number));
   const tagHit = Array.isArray(job.tags) ? job.tags.find(t => excluded.has(Number(t.code))) : null;
@@ -404,36 +449,109 @@ function queueUpdate(cfg, bucket, confidence) {
   return { statusCode: n(m.statusCode), assignToCode: n(m.assignToCode), ifAssignedTo: m.ifAssignedTo || null, categoryCode: n(m.categoryCode), priorityCode: n(m.priorityCode), tagCodes, why: `bucket ${bucket}, confidence ${confidence}` };
 }
 // ---- quick sort pass for queue jobs (Rupert, 3 Dec 2026): a cheap run decides skip / route / full before any full look.
-const ROUTE_BUCKETS = ['web-team', 'planned-work', 'report-request', 'data-fix', 'later-version', 'no-action'];
+const ROUTE_BUCKETS = ['web-team', 'planned-work', 'report-request', 'feature-request', 'data-fix', 'later-version', 'no-action'];
 function sortOn(cfg) { const s = cfg && cfg.queue && cfg.queue.sort; return !!(s && s.enabled !== false && s.model); }
 function parseSortResult(text) {
   const t = String(text || '');
   const grab = (k) => { const m = new RegExp('^[ \\t*]*' + k + ':[ \\t*]*(.*)$', 'im').exec(t); return m ? m[1].trim() : null; };
   const first = (v) => (v || '').toLowerCase().split(/[\s|]/)[0] || null;
   const sort = first(grab('SORT')), bucket = first(grab('BUCKET')), confidence = first(grab('CONFIDENCE'));
-  return { sort: ['skip', 'route', 'full'].includes(sort) ? sort : null, bucket: bucket && bucket !== '-' ? bucket : null,
-    confidence: CONFIDENCE.includes(confidence) ? confidence : null, why: grab('WHY') || '' };
+  const dup = /(\d{5,})/.exec(grab('DUPLICATE-OF') || '');
+  return { sort: ['duplicate', 'sorted', 'skip', 'route', 'full'].includes(sort) ? sort : null, bucket: bucket && bucket !== '-' ? bucket : null,
+    confidence: CONFIDENCE.includes(confidence) ? confidence : null, duplicateOf: dup ? dup[1] : null, why: grab('WHY') || '' };
 }
 // -> { action: 'skip'|'route'|'full', bucket, confidence, why, reason }. Anything unclear gets the full look.
 function decideAfterSort(s, cfg) {
   const q = (cfg && cfg.queue) || {}, min = q.minConfidenceForUpdate || 'medium';
-  const base = { bucket: s ? s.bucket : null, confidence: s ? s.confidence : null, why: (s && s.why) || '' };
+  const base = { bucket: s ? s.bucket : null, confidence: s ? s.confidence : null, duplicateOf: s ? s.duplicateOf : null, why: (s && s.why) || '' };
   if (!s || !s.sort) return { ...base, action: 'full', reason: 'sort gave no verdict' };
+  else if (s.sort === 'duplicate' && s.duplicateOf && confidenceAtLeast(s.confidence, min)) return { ...base, action: 'tidy', kind: 'duplicate', reason: 'duplicate of ' + s.duplicateOf };
+  else if (s.sort === 'sorted' && confidenceAtLeast(s.confidence, min)) return { ...base, action: 'tidy', kind: 'sorted', reason: 'looks already sorted' };
   else if (s.sort === 'skip' && confidenceAtLeast(s.confidence, min)) return { ...base, action: 'skip', reason: 'nothing to answer' };
   else if (s.sort === 'route' && ROUTE_BUCKETS.includes(s.bucket) && confidenceAtLeast(s.confidence, min)) return { ...base, action: 'route', reason: 'routed to ' + s.bucket };
   else if (s.sort === 'full') return { ...base, action: 'full', reason: 'needs a full look' };
   else return { ...base, action: 'full', reason: 'sort said ' + s.sort + (s.bucket ? ' ' + s.bucket : '') + ' at ' + (s.confidence || 'no') + ' confidence - not sure enough' };
 }
+// An answer tag typed in an entry ("AnswerRight", "Answer right", "answer partly right", "AnswerWrong") -> 'right' |
+// 'partial' | 'wrong' | null. Wrong and partial are checked first so "not right"-style text never reads as right.
+function answerTagInText(text) {
+  const t = String(text || '');
+  if (/\banswer\s*-?\s*(wrong|incorrect)\b/i.test(t)) return 'wrong';
+  if (/\banswer\s*-?\s*(partial|partly|part)\b/i.test(t)) return 'partial';
+  if (/\banswer\s*-?\s*(right|correct)\b/i.test(t)) return 'right';
+  return null;
+}
 // New jobs (started on or after newSince) first, oldest first; then the backlog (the one-time sweep), oldest first.
-function queueOrder(jobs, newSinceDateNum) {
+// New jobs first, then the sweep, each oldest first. preferAssignedTo (optional codes): within each group, jobs
+// assigned to one of them come first - new-job triage still goes before the sweep (Rupert, 4 Dec 2026: Team 1 first).
+function queueOrder(jobs, newSinceDateNum, preferAssignedTo) {
   const n = Number(newSinceDateNum), isNew = (j) => n > 0 && Number(j.startDateNum) >= n;
-  const age = (a, b) => (Number(a.startDateNum) || 0) - (Number(b.startDateNum) || 0) || (Number(a.startTimeNum) || 0) - (Number(b.startTimeNum) || 0) || a.code - b.code;
+  const pref = new Set((preferAssignedTo || []).map(Number)), rank = (j) => (pref.has(Number(j.assignedToCode)) ? 0 : 1);
+  const age = (a, b) => rank(a) - rank(b) || (Number(a.startDateNum) || 0) - (Number(b.startDateNum) || 0) || (Number(a.startTimeNum) || 0) - (Number(b.startTimeNum) || 0) || a.code - b.code;
   return [...jobs.filter(isNew).sort(age), ...jobs.filter(j => !isNew(j)).sort(age)];
+}
+// cfg.queue.preferAssignedTo = { codes: [...], until: 'YYYY-MM-DD' } - applies up to and including that UK date.
+function preferredAssignees(cfg, today) {
+  const p = cfg && cfg.queue && cfg.queue.preferAssignedTo;
+  if (!p || !Array.isArray(p.codes) || !p.codes.length) return [];
+  return !p.until || String(today) <= String(p.until) ? p.codes.map(Number) : [];
+}
+// ---- settle check for new queue jobs (Rupert, 7 Dec 2026). A job listed seconds after it was created has only its
+// default description ("Service Work"): job 267538 was sorted at 14:10 off an entry saved at 14:04 and got a "no
+// details" note. A queue job is taken once it has a real entry - not Paula's, not blank, not just the job's default
+// description or title, not the bare "created automatically from email integration" line (the NCompass AI / email
+// entry after it counts) - whose newest is quietMinutes old; or, with still no real entry, once the job is
+// fallbackMinutes old (taken with noDetails, so the prompt says so). All times are UK local, as the API gives them.
+// cfg.queue.settle = { enabled, quietMinutes, fallbackMinutes } -> { ok, why, minutesLeft, noDetails }
+function ukDateTimeNums(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  return { dateNum: isoToDateNum(`${p.year}-${p.month}-${p.day}`), timeNum: Number(p.hour) * 3600 + Number(p.minute) * 60 + Number(p.second) };
+}
+// Minutes since day 0 for a dateNum/timeNum pair; null when the date is unset. An unset time counts as midnight.
+function momentMinutes(dateNum, timeNum) {
+  const d = Number(dateNum), t = Number(timeNum);
+  if (!Number.isFinite(d) || d <= 0) return null;
+  return d * 1440 + (Number.isFinite(t) && t >= 0 ? t / 60 : 0);
+}
+const EMAIL_INTEGRATION_LINE = /^new job created automatically from email integration[.!]?$/i;
+function isRealEntry(e, job, cfg) {
+  const paula = cfg && cfg.api ? cfg.api.copilotSupportSalespersonCode : null;
+  if (paula != null && Number(e.authorCode) === Number(paula)) return false;
+  if (/^paula$/i.test(String(e.authorName || '').trim())) return false;
+  const norm = (s) => htmlToText(s).replace(/\s+/g, ' ').trim().toLowerCase();
+  const t = norm(e.text);
+  if (!t) return false;
+  if (EMAIL_INTEGRATION_LINE.test(t)) return false;
+  if ([job.description, job.fault].some(x => x && norm(x) === t)) return false;
+  return true;
+}
+function queueSettled(job, cfg, now = new Date()) {
+  const s = (cfg && cfg.queue && cfg.queue.settle) || {};
+  if (s.enabled === false) return { ok: true, why: 'settle check off', minutesLeft: 0, noDetails: false };
+  const quiet = Number(s.quietMinutes ?? 10), fallback = Number(s.fallbackMinutes ?? 60);
+  const n = ukDateTimeNums(now), nowMin = momentMinutes(n.dateNum, n.timeNum);
+  const entries = (job.entries || []).filter(Boolean);
+  const real = entries.filter(e => isRealEntry(e, job, cfg)).map(e => momentMinutes(e.dateNum, e.timeNum)).filter(m => m != null);
+  const up = (m) => Math.max(0, Math.ceil(m));
+  if (real.length) {
+    const age = nowMin - Math.max(...real);
+    return age >= quiet ? { ok: true, why: `newest real entry ${Math.floor(age)} min old`, minutesLeft: 0, noDetails: false }
+      : { ok: false, why: `newest real entry only ${Math.max(0, Math.floor(age))} min old (quiet period ${quiet} min)`, minutesLeft: up(quiet - age), noDetails: false };
+  }
+  // Job age: its start, else (email jobs start at -999) its earliest entry; with neither it is brand new.
+  let start = Number(job.startTimeNum) >= 0 ? momentMinutes(job.startDateNum, job.startTimeNum) : null;
+  if (start == null) { const ms = entries.map(e => momentMinutes(e.dateNum, e.timeNum)).filter(m => m != null); start = ms.length ? Math.min(...ms) : null; }
+  if (start == null) start = momentMinutes(job.startDateNum, job.startTimeNum);
+  const jobAge = start == null ? 0 : nowMin - start;
+  return jobAge >= fallback ? { ok: true, why: `no real entry after ${Math.floor(jobAge)} min - taken with no details`, minutesLeft: 0, noDetails: true, jobMinutes: Math.floor(jobAge) }
+    : { ok: false, why: `no real entry yet (job ${Math.max(0, Math.floor(jobAge))} min old, fallback ${fallback} min)`, minutesLeft: up(fallback - jobAge), noDetails: false };
 }
 // maxRounds null/0 = no limit.
 function roundLimitReached(prior, maxRounds) { const m = Number(maxRounds); return m > 0 && prior >= m; }
 
-// What the watcher does after a run.  -> { action: 'post'|'post-needs-developer'|'escalate'|'retry', reason }
+// What the watcher does after a run.  -> { action: 'post'|'post-needs-developer'|'escalate'|'retry'|'today', reason }
+// 'today' (Rupert, 8 Dec 2026): no answer because of something that may clear by tomorrow - today's budget, or a run
+// that failed twice. Every other no-answer outcome means another look will not do better (see unansweredPlan).
 function decideAfterRun(o) {
   const { parsed, tokens, maxTokens, isEscalation, attempt, remainingToday, escalationMaxTokens, failed } = o;
   const outcome = failed ? 'none' : parsed.outcome;
@@ -441,7 +559,15 @@ function decideAfterRun(o) {
   // a code search beyond a very simple one goes to the escalation model), as long as today's budget covers it.
   if (!failed && outcome === 'ESCALATE' && !isEscalation) {
     if (remainingToday >= escalationMaxTokens) return { action: 'escalate', reason: 'model asked for a deeper look' };
-    else return { action: 'post-needs-developer', reason: `escalation needs ${escalationMaxTokens} tokens, only ${remainingToday} left today` };
+    else return { action: 'today', reason: `escalation needs ${escalationMaxTokens} tokens, only ${remainingToday} left today` };
+  }
+  // Queue jobs (Rupert, 4 Dec 2026): a first look that ends below medium confidence (or gives none), or is stopped at its
+  // share of the job cap, gets ONE deeper look before anything is posted - when today's budget covers it. Otherwise
+  // the usual rules below apply (a low reply is posted as a note; a stopped run posts nothing).
+  if (o.queue && !isEscalation && remainingToday >= escalationMaxTokens && escalationMaxTokens > 0) {
+    if (o.stopped) return { action: 'escalate', autoDeep: true, reason: 'first look stopped at its limit - deeper look' };
+    const answered = !failed && (outcome === 'REPLIED' || outcome === 'NEEDS-DEVELOPER') && parsed.reply;
+    if (answered && !confidenceAtLeast(o.confidence, 'medium')) return { action: 'escalate', autoDeep: true, reason: `first look confidence ${o.confidence || 'not given'} - deeper look` };
   }
   // Over the cap: the tokens are already spent, so a finished, clean answer is still posted (26 Nov: a good DPD answer
   // was thrown away for the stock text). Only a run with no usable answer gets the needs-a-developer text.
@@ -456,13 +582,33 @@ function decideAfterRun(o) {
   else if (leak) return { action: 'post-needs-developer', reason: 'reply disclosed "' + leak + '" twice', useModelText: false };
   const chat = (outcome === 'REPLIED' || outcome === 'NEEDS-DEVELOPER') && parsed.reply ? conversationIn(parsed.reply) : null;
   if (chat && attempt < 2) return { action: 'retry', reason: 'reply asked Support something ("' + chat + '")', retryNote: chat };
+  // o.settingRef: what settingCodeIn found in the reply or draft. One retry; a second miss is posted with a warning.
+  if (o.settingRef && (outcome === 'REPLIED' || outcome === 'NEEDS-DEVELOPER') && attempt < 2) return { action: 'retry', reason: 'reply named a setting by its code ("' + o.settingRef + '")', retryFix: `Your previous attempt referred to a setting by its code ("${o.settingRef}"). Name every setting only by its on-screen name in Tools > Configuration - never its number, ID or enum name, outside a query block.` };
   if (outcome === 'REPLIED' && parsed.reply) return { action: 'post', reason: 'answered' };
   else if (outcome === 'NEEDS-DEVELOPER') return { action: 'post-needs-developer', reason: 'model says it needs a developer', useModelText: !!parsed.reply };
   else if (outcome === 'ESCALATE' && !isEscalation && remainingToday >= escalationMaxTokens) return { action: 'escalate', reason: 'model asked for a deeper look' };
-  else if (outcome === 'ESCALATE' && !isEscalation) return { action: 'post-needs-developer', reason: `escalation needs ${escalationMaxTokens} tokens, only ${remainingToday} left today` };
+  else if (outcome === 'ESCALATE' && !isEscalation) return { action: 'today', reason: `escalation needs ${escalationMaxTokens} tokens, only ${remainingToday} left today` };
   else if (outcome === 'ESCALATE') return { action: 'post-needs-developer', reason: 'escalation run asked to escalate again' };
   else if (attempt < 2) return { action: 'retry', reason: 'run failed or gave no RESULT line' };
-  else return { action: 'post-needs-developer', reason: 'run failed twice' };
+  else return { action: 'today', reason: 'run failed twice' };
+}
+
+// The answer to Paula's KB-gap question (Rupert, 8 Dec 2026): the person's entries after it -> 'update' | 'leave' |
+// 'other' (anything else they wrote) | 'none' (nothing written). Read from the start of the text: "1", "Option 2", "yes"...
+function kbGapChoice(text) {
+  const t = String(text || '').replace(/^[\s"'*_>-]+/, '');
+  if (!t.trim()) return 'none';
+  else if (/^(1\b|option\s*1\b|update\b|yes\b|y\b)/i.test(t)) return 'update';
+  else if (/^(2\b|option\s*2\b|leave\b|no\b|n\b)/i.test(t)) return 'leave';
+  else return 'other';
+}
+
+// A job a PERSON sent Paula (assigned, review status, or a queue recheck) that she could not answer (Rupert, 8 Dec 2026):
+// 'today' = post a "could not finish today" note, keep the job and look again tomorrow - on at most maxDays days, then
+// 'handback'; 'handback' = say she cannot answer it and send the job back. Never silent.
+function unansweredPlan(action, priorTodayDays, maxDays = 2) {
+  if (action === 'today' && Number(priorTodayDays || 0) < Number(maxDays)) return 'today';
+  else return 'handback';
 }
 
 // ---------------------------------------------------------------- claude -p command line
@@ -499,9 +645,9 @@ module.exports = {
   dateNumToISO, isoToDateNum, timeNumToHHMM, oldestFirst, htmlToText, trimEmailNoise, cleanEntryText, decodeEntities,
   buildDigestEntries, reviewModeOn, selectMode, roundKey, assignmentRow, reviewRow, latestNonCopilotEntry,
   parseNamedRecipient, matchPeople, peopleOnJob, resolveRecipient,
-  weeklyBudget, dailyCap, ukDate, canStartRun, dailyLimitReached, runTokens, parseRunResult, decideAfterRun, disclosureIn, DISCLOSURE_TERMS,
+  weeklyBudget, dailyCap, ukDate, canStartRun, dailyLimitReached, runTokens, parseRunResult, decideAfterRun, unansweredPlan, kbGapChoice, disclosureIn, DISCLOSURE_TERMS,
   conversationIn, CONVERSATION_PHRASES, priorRounds, roundLimitReached,
   BUCKETS, queueOn, queueEligible, queueRoundKey, parseQueueExtras, confidenceAtLeast, queueUpdate,
-  ROUTE_BUCKETS, sortOn, parseSortResult, decideAfterSort, queueOrder,
+  ROUTE_BUCKETS, sortOn, parseSortResult, decideAfterSort, queueOrder, preferredAssignees, queueSettled, isRealEntry, ukDateTimeNums, settingCodeIn, settingEnumNames, answerTagInText,
   buildClaudeArgs, mcpConfig, expectedRunTools, RUN_TOOLS, DENIED_TOOLS, MCP_SERVER,
 };

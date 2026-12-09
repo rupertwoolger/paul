@@ -1,6 +1,6 @@
 {
   "_note": "Copilot Support settings. See DESIGN.md. Rupert may change any value here; the watcher re-reads this file every poll.",
-  "dailyCapPercentOfWeeklyBudget": 12,
+  "dailyCapPercentOfWeeklyBudget": 20,
   "weeklyBudgetSource": "C:/Users/RupertWoolger/.claude/ncompass-backlog/config.json",
   "_weeklyBudget": "The weekly figure is budgets.weeklyTokenBudget in weeklyBudgetSource (35,000,000 on 26 Nov 2026, so 3% = 1,050,000 tokens a day; Rupert set 3% on 26 Nov after measured runs of 88k-155k). Set weeklyTokenBudgetOverride to a number to use your own figure instead.",
   "weeklyTokenBudgetOverride": null,
@@ -47,28 +47,37 @@
     "_reviewMode": "Review-status mode: set both to RepairJobStatus codes in Finde NCompass (e.g. CoPaul Review / Calculus - Support work required). Either null = mode off.",
     "_endpoint": "dev endpoint from Rupert 26 Nov; switch to live later",
     "_system": "SystemID is the database name: NCompass (system code 34-0200-0000), Rupert 26 Nov",
-    "entryPriorityParam": null
+    "entryPriorityParam": "RepairPriorityCode",
+    "entryJobCategoryParam": "RepairJobCategoryCode"
   },
   "_perQueryCaps": "Raised 26 Nov from 80k/200k: tokens are counted including cache reads, and a measured Sonnet run used 88k-155k (cache reads dominate).",
-  "jobMaxTokens": 400000,
-  "_jobMaxTokens": "Rupert, 27 Nov: 400k per job in total. The first look (model) gets perQueryMaxTokens for a very simple code search; anything deeper escalates to escalationModel, which gets the rest of the 400k.",
-  "_dailyCap": "Rupert, 27 Nov: the limit is 10 jobs a day (dailyMaxJobs). 12% of the 35M weekly budget (4.2M) lets 10 jobs at the 400k jobMaxTokens fit, so the job count is what stops her.",
+  "jobMaxTokens": 800000,
+  "_jobMaxTokens": "Rupert, 4 Dec 2026 (was 400k from 27 Nov): 800k per job in total, a hard stop while the run streams. The first look (model) stops at firstLookStopTokens; a queue job whose first look ends low (or no confidence) or is stopped gets ONE deeper look on escalationModel with the rest, told to have its answer written by about turn 10-12, before anything is posted.",
+  "_dailyCap": "Rupert, 27 Nov: the limit is 10 jobs a day (dailyMaxJobs). 12% of the 35M weekly budget (4.2M) was sized for 10 jobs at 400k; at 800k a heavy day can reach the token cap before 10 jobs (4 Dec 2026).",
   "_queue": "Rupert, 2 Dec 2026: queue mode. Paula also reviews open jobs at statusCodes (RepairJobStatus codes; empty = OFF), once each, oldest first, after the jobs people send her, within the same daily limits. excludeTagCodes = Tag codes whose jobs she leaves alone (e.g. the NoPaula tag) - applied only once the API returns tags (card 25335); until then jobs are listed without it and the watch log says so once a day. buckets: the job update per bucket - statusCode (RepairJobStatus code) and/or assignToCode (salesperson code), null = leave alone - applied only when her confidence is at least minConfidenceForUpdate. Every entry she posts is hidden on the job report. Her draft customer email is posted as a second hidden entry. Bucket actions from the review page (3 Dec 2026, Rupert/Sam); _page records what the page said. answeredTagCode = the AutoAnswered tag (null until its code is known); added to jobs in answeredTagBuckets when the update applies. assignedToCodes: only jobs assigned to these (Support Team 1, Support Team 2, Support Inbox, Web Inbox); empty = any assignee.",
   "queue": {
-    "statusCodes": [],
+    "statusCodes": [
+      -1
+    ],
     "excludeTagCodes": [],
     "minConfidenceForUpdate": "medium",
     "buckets": {
       "ready": {
-        "statusCode": 1,
+        "statusCode": 100000107,
         "assignToCode": 100000582,
         "priorityCode": 1,
-        "_page": "9 - Action Ready (code 1, Rupert 3 Dec) / Support Team 1; priority 1 once card 25410 is live"
+        "_page": "Support: Action Required (100000107) / Support Team 1; priority 1 (\"0 - Action Ready\" is the priority, code 1) once card 25410 is live"
       },
       "needs-info": {
         "statusCode": 43,
         "assignToCode": 100000582,
-        "_page": "Calculus to Follow Up with Customer / Support Team 1"
+        "_page": "Calculus to Follow Up with Customer / Support Team 1; priority 1 (\"0 - Action Ready\") so it reaches the top of the list (Rupert, 4 Dec 2026, after Sam raised 266059/266050)",
+        "priorityCode": 1
+      },
+      "add-attachments": {
+        "statusCode": 100000107,
+        "assignToCode": null,
+        "_page": "Rupert 3 Dec: email attachments not on the job - an engineer adds them from the original email and sends the job back to Paula. Support: Action Required, stays with its team (assumption: status/assignee to confirm)"
       },
       "deeper-code": {
         "statusCode": 127,
@@ -86,8 +95,8 @@
       "bug-card": {
         "statusCode": 131,
         "assignToCode": 100000020,
-        "categoryCode": null,
-        "_page": "Calculus: Dev Consultancy Required / Support Inbox; category = the bug one (code needed); job category via card 25410"
+        "categoryCode": 7,
+        "_page": "Calculus: Dev Consultancy Required / Support Inbox; job category Dev: Bug / Possible Bug (Nc/Web) (7)"
       },
       "later-version": {
         "statusCode": 123,
@@ -97,8 +106,14 @@
       "report-request": {
         "statusCode": 131,
         "assignToCode": 100000020,
-        "categoryCode": null,
-        "_page": "Calculus: Dev Consultancy Required / Support Inbox; category = the NFR one (code needed); job category via card 25410"
+        "categoryCode": 100000024,
+        "_page": "Calculus: Dev Consultancy Required / Support Inbox; job category Report Work (100000024, Sam 3 Dec)"
+      },
+      "feature-request": {
+        "statusCode": 131,
+        "assignToCode": 100000020,
+        "categoryCode": 19,
+        "_page": "Calculus: Dev Consultancy Required / Support Inbox; job category DEV: New Feature Request (19) - development change that is not report work (Rupert 3 Dec)"
       },
       "data-fix": {
         "statusCode": 47,
@@ -121,7 +136,7 @@
         "_page": "no change to status or Assigned To (Rupert 3 Dec)"
       }
     },
-    "answeredTagCode": null,
+    "answeredTagCode": 100000223,
     "answeredTagBuckets": [
       "ready",
       "needs-info"
@@ -140,8 +155,67 @@
       "maxTokens": 60000,
       "dailyMax": 150
     },
-    "newSince": null
+    "newSince": "2026-12-03",
+    "settle": {
+      "_comment": "Rupert asked for this on 7 Dec 2026, after job 267538 was sorted six minutes after it was created, before its first entry had settled. A new queue job is sorted or given a full look only when its newest real entry (not Paula, not blank, not just the default description or title, not the bare email-integration line) is quietMinutes old, or - with still no real entry - when the job is fallbackMinutes old (then the prompt says it has no details, so her reply asks for them). Until then it is skipped without being recorded, and it counts towards no daily limit. enabled false = off.",
+      "enabled": true,
+      "quietMinutes": 10,
+      "fallbackMinutes": 60
+    },
+    "recheckFallbackAssignTo": 100000582,
+    "tidy": {
+      "statusCode": null,
+      "assignToCode": null,
+      "_held": "Set to null 3 Dec 14:15 until Rupert confirms Pending Auto Close (100000075) does not email the customer; restore 100000075 then."
+    },
+    "preferAssignedTo": {
+      "codes": [
+        100000582
+      ],
+      "until": "2026-12-04",
+      "_why": "Rupert, 4 Dec 2026 (via Backlog run): Wayne (Support Team 1) works from home today - Team 1 jobs first within new and within the sweep. Lapses after 4 Dec by itself."
+    }
   },
-  "_entryPriorityParam": "Card 25410: the Post_ServiceJobEntry entry field that sets the job priority (and later category / next action date). null until 25410 is live on company NCompass; a bucket priorityCode is not sent until then.",
-  "_queueSort": "Rupert, 3 Dec 2026: every queue job first gets a quick sort (sort-brief.md, cheap model, at most 5 turns): skip (automatic emails, out-of-office, chases with nothing new - nothing posted), route (a routing bucket at medium+ confidence - short hidden note plus the bucket's job update) or full (the normal full look, which alone counts towards dailyMaxJobs). dailyMax caps sorts per day. newSince (ISO date, set at go-live): jobs started on or after it are new and go first; older ones are the one-time sweep, oldest first."
+  "_entryPriorityParam": "Card 25410: the Post_ServiceJobEntry entry field that sets the job priority (text value). Live on the dev endpoint 3 Dec 2026 (Rupert).",
+  "_queueSort": "Rupert, 3 Dec 2026: every queue job first gets a quick sort (sort-brief.md, cheap model, at most 5 turns): skip (automatic emails, out-of-office, chases with nothing new - nothing posted), route (a routing bucket at medium+ confidence - short hidden note plus the bucket's job update) or full (the normal full look, which alone counts towards dailyMaxJobs). dailyMax caps sorts per day. newSince (ISO date, set at go-live): jobs started on or after it are new and go first; older ones are the one-time sweep, oldest first.",
+  "tags": {
+    "autoAnswered": 100000223,
+    "answerRight": 100000224,
+    "answerPartial": 100000225,
+    "answerWrong": 100000226
+  },
+  "closingLoop": {
+    "enabled": true,
+    "writeUpNeededStatus": 100000108,
+    "writeUpAddedStatus": 100000109,
+    "kbPageToCheckStatus": 100000110,
+    "answerTagNeededStatus": 100000111,
+    "priorityCode": 1,
+    "since": "2026-12-03",
+    "closedStatusCodes": [
+      -3,
+      55,
+      59,
+      63,
+      67,
+      87,
+      171,
+      179,
+      100000004,
+      100000016,
+      100000020
+    ],
+    "fullChecksPerDay": 40,
+    "sortsPerDay": 120,
+    "everyMinutes": 15,
+    "maxPerSweep": 6,
+    "lookbackDays": 180,
+    "kbGapAskTo": 100000020,
+    "kbGapQuestionStatus": 100000107
+  },
+  "_tags": "Rupert/Sam, 3 Dec 2026: AutoAnswered is added by Paula when she answers or asks for information (answeredTagBuckets) at medium+ confidence; the engineer adds AnswerRight/AnswerPartial/AnswerWrong when closing.",
+  "_closingLoop": "Rupert, 3 Dec 2026: built and tested by hand first (enabled false until then). Closed = every Completed status except Ω Auto Closed (100000099) and Completed - Quote Rejected (27), by a person (not Paula), on a job that was with a queue team, from 'since'. Statuses: KB: Write-up Needed 100000108, KB: Write-up Added 100000109, KB: Page To Check 100000110, Answer Tag Needed 100000111. A write-up still thin after the second ask is closed with a note. fullChecksPerDay caps the full write-up checks; sortsPerDay the cheap 'could a KB page have solved it?' looks. Switched on 3 Dec by Rupert (via the Backlog run session) with fullChecksPerDay 20; ask him about the cap again on Mon 7 Dec. Mon 7 Dec: Rupert raised it to 40/day; ask again Thu 10 Dec. Switched OFF again 3 Dec ~16:00 after the pause; Rupert will say when to turn back on.",
+  "_queueTidy": "Rupert, 3 Dec 2026: the sort's duplicate / looks-sorted outcomes (medium+ confidence) post a hidden note and set this status - Ω Pending Auto Close, so the normal auto-close tidies them with its usual grace period. null statusCode = note only.",
+  "firstLookStopTokens": 300000,
+  "_firstLookStopTokens": "The first look's share of jobMaxTokens (4 Dec 2026). Sonnet first looks peaked at 288k on 4 Dec, so ordinary answers are not cut off; a first look stopped here goes to the deeper look."
 }

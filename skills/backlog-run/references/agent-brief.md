@@ -136,6 +136,12 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
    from the old plan in Coding Notes. A card that replaces an existing screen: follow the repo instruction
    *Replacing or re-implementing an existing screen* (inventory first; "new version" = copy designer, resx
    and code, change only data calls), and quote and extend the "Settled facts" section of `items\<id>.md`.
+8a. A bug fix starts by reproducing the reporter's exact path (new or saved, desktop or website/app, their settings) and
+   reading every spec attached to the card; if it cannot be reproduced, say so and ask - never fix a neighbouring defect
+   in its place (23690, 21622, 16220).
+8b. Before coding, write in Coding Notes the root cause in one line and the smallest change that removes it there (a query
+   clause, a flag, one call). Build that; anything more - new guards, refusals, helpers, fallbacks, or a function that now
+   means something else - is a question on the card, not code (22471, 24086, 21167, 21224).
 9. A card that adds a page, dialog, table column or row action to Anywhere with no design on it: mock-up first
    (`mockups.md`) on the Code Review task with a one-line question; build only after the developer's yes. Never
    pick a UI shape to stand in for a missing example or screenshot - re-ask.
@@ -146,6 +152,11 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
 ### 5.3 Fix round (send-back task, brief task, failed testing)
 1. The send-back task's **description is this round's requirement**; the card is background. Move it to
    In Progress if it is not already (`devops-link state <taskId> --state "In Progress"`).
+   - **Any title counts**: `Coding - Review Comments`, `Coding - Review Changes`, or a reviewer's own wording
+     ("Review changes - <card>") that asks for changes on the PR.
+   - **Reopened** (`devops-link state-history <taskId>` shows an earlier `Done`): only what was added after
+     that `Done` - comments, a changed description - is this round; the rest was done before.
+   - **PR comments are requirement too** whenever the card has an open PR from the bot: run section 5.4 on it.
 2. Evidence for failed testing: the latest `Test -` task's Test Results (`devops-link get <testTaskId>`,
    `devops-link attachments <testTaskId>`) - failures are listed by step (`T4.3`) with Expected/Actual. A
    step marked "Script wrong" is a wording fix, not a defect.
@@ -153,6 +164,9 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
    re-derived from the title. `git -C <wt> fetch origin <branch>`; `checkout -b <branch> origin/<branch>`
    (or `checkout <branch>` if it exists locally with `git log origin/<b>..<b>` empty). Never rebase or
    squash. Origin no longer has it (merged, deleted) → cut `feature/<id>-<slug>` off `origin/<base>`; say so.
+3a. Before coding, write in Coding Notes the root cause in one line and the smallest change that removes it there (a query
+   clause, a flag, one call). Build that; anything more - new guards, refusals, helpers, fallbacks, or a function that now
+   means something else - is a question on the card, not code (22471, 24086, 21167, 21224).
 4. Read the previous rounds: `git log origin/<base>..HEAD`. Amend the work; do not re-implement it.
 5. Merge `origin/<base>` in only when the build needs something from it or your brief asks.
 6. Tags: `tag <id> --remove cocoder-review` (if present), then `tag <id> --add cocoder-in-progress`.
@@ -160,7 +174,9 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
    `copilot-instructions.md`/`CLAUDE.md` rule dated after the branch's first commit (`git log -L`, the
    `(Name, date)` stamps) - one commit, named in Coding Notes. The reviewer reads it against today's rules.
 
-### 5.4 PR comment round
+### 5.4 PR comment round (inside a fix round - comments never start one; team process, 9 Dec 2026)
+- `devops-link pr inbox --pr <prId>` lists every thread still owed an answer, including ones the overnight
+  sweep nudged ("Waiting for a Coding - Review Comments task"). Those are this round's comments.
 - Work on the PR's own `branch`. Action each thread: a change request is work; a question is answered in
   the reply only. One build and one hand-back per PR, not per thread.
 - **Reply on every thread**: `devops-link pr reply <prId> --thread <threadId> --file <md>` - what changed
@@ -180,7 +196,8 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
     (`Function(m) m.Code`), `Catch ex` (Rupert, 23 Nov).
   - New code: `$"..."` interpolation, never `&` or `+` concatenation, SQL strings included (Neil flagged `+` on PR 3984, 18 Nov). Before every push run `git diff origin/<target>... -- '*.vb' | grep -E '^\+.*("\s*[&+]|[&+]\s*")'` and convert every hit; Neil had to ask three times on 18 Nov; `String.Empty`, not `""` - except where VB needs a constant (`Optional x As String = ""` defaults, attribute arguments such as `<DataRow("")>`), where `String.Empty` fails BC30059 and the precheck hit is a false positive to leave and mention; `Not String.IsNullOrEmpty`.
   - A value that may be missing: `Long?` tested with `HasActualValue` (treats -999 as unset), not `HasValue`.
-  - `-999` sentinel; write unset values with `GetValueForDb`; `CleanString` for inline SQL text;
+  - `-999` sentinel; write unset values with `GetValueForDb`, and code columns with `GetCodeValueForDb` (Joe, 25272); SOAP
+    reply properties may be `Long?` - never `-999` them for SOAP (Neil, 21700); `CleanString` for inline SQL text;
     `Return` not `Exit Sub`; `NCRecordset`, not `ADODB.Recordset`.
   - Rules agreed 30 Nov (Joe and Rupert; in copilot-instructions on releases/1121 from 730a483305, so
     older branches lack them - follow them anyway in new code):
@@ -191,7 +208,8 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
     - New and changed SQL inserts and updates use `SqlFields` + `myDb.Insert`/`InsertWithCode`/`Update`, never `New SqlParameter`.
     - No new file in the NCompassLib root: use the folder that fits, or a new business-area folder. No `Namespace` block.
     - No `'''` above a `Partial Class`.
-    The precheck flags `SqlParameter`, root files and partial-class XML comments. On an older branch, a hit on
+  - Angular templates: no spaces just inside interpolation braces - `{{value | pipe}}`, not `{{ value | pipe }}` (Neil, #25482; approved by Rupert 9 Dec 2026). Apply to lines you write; do not sweep existing ones.
+    The precheck flags `SqlParameter`, root files, partial-class XML comments and `ZQA_StockLocation_CurrentLocationCodes` not filtered to one item. On an older branch, a hit on
     lines the branch already had is mentioned, not swept.
   - T-SQL must parse on SQL Server 2012. Check a legacy `.vb` file's encoding before editing; edit in place.
 - **Style rules from reviewers need Rupert's confirmation.** When a review comment, PR thread or send-back
@@ -313,7 +331,7 @@ The fields share no sentences.
 | File | Field (refName) | Mode | Reader |
 |---|---|---|---|
 | `coding-notes.md` | `Custom.CodingNotes` | **append**, dated heading (`<yyyy-mm-dd> - first delivery` / `- round N: <task kind> (task <taskId>)`) | next developer: what was built, verified, judged; this round only. Doubles as the PR description (under 3500 chars) |
-| `internal-release-notes.md` | `Custom.InternalReleaseNotesandLifecycle` | **overwrite**, no heading | Support: 1-2 paragraphs on data and process flows, no code; on a later round the complete account of how it works now, never mentioning rounds. A feature Support must set up also lists each new setting (name, values, meaning) and numbered setup steps per machine, commands in code blocks marked "run as administrator" or "ordinary user" (Rupert, 17 Nov) |
+| `internal-release-notes.md` | `Custom.InternalReleaseNotesandLifecycle` | **overwrite**, no heading | Support: 1-2 paragraphs on data and process flows, no code; on a later round the complete account of how it works now, never mentioning rounds. A feature Support must set up also lists each new setting (name, values, meaning) and numbered setup steps per machine, commands in code blocks marked "run as administrator" or "ordinary user" (Rupert, 17 Nov). It also names every new thing Support or a developer will meet - pipeline, executable, scheduled task, environment variable, registry value - what it is for and how to reach it (24928, 21700) |
 | `testing-notes.md` | `Custom.NotesforTesting` | **overwrite**, no heading | where to test, preconditions in summary, regression risk, then "The full test plan is the Test Script (N tests, about M min)." |
 | `test-script.md` | `Custom.TestScript` | **overwrite** only | a tester in Test Tools - format v1.2, read the format file in full |
 | `draft-release-notes.md` | `Custom.DraftReleaseNotes` | **not in the manifest** - 9.4 | customers |
@@ -357,7 +375,17 @@ no `existingConverted` key, convert that field yourself per devops-work-item *Ma
   - Otherwise decide it, and flag it everywhere: an `Assumption: <plain words> - please check this is what is wanted.` line on the test that shows it (format v1.2), a line under **Assumptions** in Coding Notes, and the PR description.
   - Never leave a decision only in the code. Ben's 22383 case, two lines of 3 priced together as 6, would have gone unnoticed.
 - **Failed testing round: one `Fixed: T<n>.<step> - ...` bullet per failure and finding** under Changed since, in the tester's terms: what they saw, what was wrong (no code names), what we changed, and what to look for now. The runner shows it at the top of that test, so the tester knows what was done about their failure (David, 12 Nov 2026: a retest with no word on what changed reads as "try it again").
-- **Automated tests**: when tests run automatically, add `## What is left for a person` and an `Automated: fully|partly|no - <plain words> (passed <date>)` line under each test's tag line (format v1.2).
+- **Automated tests**: when tests run automatically, add `## What is left for a person` and an `Automated: fully|partly|no - <plain words> (passed <d Mon yyyy>)` line under each test's tag line - one date, e.g. `(passed 4 Dec 2026)`; on `partly`, name the person's steps exactly `Steps 1, 2 and 4 are for a person`.
+- **What Test Tools shows is what counts** (David, 21167, 4 Dec 2026):
+  - The Build line's `About N min` is the estimate Test Tools shows. Make it the tester's real minutes - tests left, set-up (about 2 min per data item made on screens, 1 per script or file) - and set the card's test estimate to the same number. Write the Build line as `About N min (set-up included)`: Test Tools 1.26.9834+ (PBI 25548) otherwise adds the set-up minutes again.
+  - A retest round where every test carries or is automated carries nothing in Test Tools (every test comes back). Always leave at least one real test on the Re-run line or `New in round <r>`.
+  - Put `Needed for: T..` on every Before you start and Test data item.
+  - **Test data, in this order (David, 23124, 4 Dec 2026)** - see `triage-tmp\autotest-1201\brief.md` step 2a:
+    1. **The tester's own existing records first.** Give a read-only SELECT (attach it as `find-<card>.sql` and put it in the step or `Find one instead:`) that finds suitable ones, choosing records whose before value differs from what the test sets so the change is visible. Where a file is imported, attach a template with the test values filled in and the columns he pastes from the query left empty.
+    2. **The test changes only what it is about.** Never tell the tester "changes don't matter" or "it's a test database"; name the columns, ticks and options to leave off so nothing else moves, and add a check that it did not.
+    3. **New records only when no existing record can serve** (and the screens cannot make it in a couple of steps). Keep them few, prefixed `TEST-<card>`, in an idempotent `setup-<card>.sql` (refuses unless `DB_NAME()` contains "Test", looks things up by name not code, one transaction, SQL Server 2012, prints the values to paste, proved on a fresh restore), and always ship a matching `cleanup-<card>.sql` that removes exactly what setup created and nothing else. An UPDATE only on rows the script created, or a setting on the tester's test database (print the old value and a put-back line first); never UPDATE or DELETE other existing business rows.
+  - Files a test asks for that we can make (images, a text file renamed, import templates, PDFs) are made with made-up content, attached to the Test task, and the Before you start line says so.
+  - After writing the field, run `node C:\Users\RupertWoolger\.claude\ncompass-backlog\test-scripts\tools\tt-sim.js <card>`: the Start label and estimate it prints go in Notes for Testing ("Test Tools: 3 to test, 12 carried forward - about 25 min"), and its flags must be empty or explained.
 - `devops-link notes check-tests test-script.md` must exit 0 before you return or apply; fix real warnings.
 
 ### 9.3 Coding Notes content
@@ -461,23 +489,31 @@ after any `--description-file`, also run `update <taskId> --field description --
 - Reviewer absent? Check `C:\Users\RupertWoolger\.claude\ncompass-backlog\release-runway-steering.json`
   (`people.scheduleExceptions`); if they are off, assign the previous round's reviewer and comment why.
 - Never create `compile-code` or `internal-release-notes` tasks.
+- Then the Teams message to the reviewer (10.2 step 8).
 
 ### 10.2 Child tasks - fix round
-1. Close the send-back: `devops-link state <sendBackTaskId> --state Done` (after the reply comment on it).
+1. Close the send-back: `devops-link state <sendBackTaskId> --state Done` (after the reply comment on it). First
+   re-read the send-back task's and the card's comments: any posted after your round started must be handled in this
+   round or answered in your reply, never left (Neil, 8 Dec 2026: an 11:19 comment was missed on 25482).
 2. **Coding - never a second one** (Joe/Rupert, 3 Dec 2026: rounds were burying the live tasks under Done
    Coding tasks). Comment this round on the card's existing bot-owned `Coding - ...` task and leave it Done:
    `comment <codingTaskId> --value "Round N (task <taskId>): <one line each>; head <sha>, PR <id>"`. The same for
    a new automated run: comment on the existing `Automated Testing - ...` task, never raise "(round 2)". Only
    if the card has no Coding task at all, create one as in 10.1. If a developer's Coding task is open, close it
    with the 10.1 sequence and say whose it was.
-3. **Code Review, no duplicates**: if a Code Review task is open (To Do / Ready to Start / In Progress),
-   comment this round on it (what changed, what to look at; read it, run it locally, nothing was verified
-   against a live database; the minutes line) and set it `Ready to Start`
-   with `devops-link state <crTaskId>` - but leave it alone (comment only) if the reviewer has it
-   In Progress mid-review and your brief does not say otherwise. Only when none is open:
-   `task code-review <id> --state "To Do" --standing-description --description "<this round>"` then
-   `--state "Ready to Start"`. PR comment round: assign it to whoever opened the oldest claimed thread
-   (`--assign <openedBy.uniqueName>` on create, or `assign` on the open one) and name the others in replies.
+3. **Code Review - hand the reviewer's own task back** (team process, 9 Dec 2026). A reviewer who stops to send
+   comments sets their Code Review back to `To Do`.
+   - **One is open** (To Do / Ready to Start / In Progress): reuse it, keep its assignee, never call
+     `task code-review --state` on it. Comment this round on it (below), then run
+     `devops-link state-history <crTaskId>` and set `devops-link state <crTaskId> --state "<reviewHandBackState>"`.
+     That is **In Progress** if the reviewer had ever started it ("put it back In Progress when I can carry on"),
+     else **Ready to Start**. Skip the call if it is already in that state.
+   - **None is open** (or only Done/Removed): `task code-review <id> --state "To Do" --standing-description
+     --description "<this round>"`, then `--state "Ready to Start"`, assigned to whoever raised the send-back
+     (`assign <crTaskId> --to <its createdBy>`). A Failed Testing send-back from a tester keeps the default.
+   - **The comment** @-mentions the reviewer with the markup in step 4, so they get an email. It says: the round;
+     what changed, one line each; "replied on N PR threads"; head and PR link; read it, run it locally, nothing
+     was verified against a live database; the minutes line.
 4. **Test**: a comment that hands a round to the tester must @mention them with real DevOps mention markup, so they get an email. A state change on a task they already hold sends none (Rupert, 12 Nov 2026).
    - Post it as HTML containing `<a href="#" data-vss-mention="version:2.0,<System.AssignedTo.id>">@<Name></a>`.
    - Read it back to confirm the markup survived.
@@ -487,7 +523,13 @@ after any `--description-file`, also run `update <taskId> --field description --
    --description "<what to retest: the Re-run line>"` and assign the previous round's tester.
 5. **Merge**: `task merge <id> --state "To Do" --standing-description [--schema-change]` reuses the open one.
 6. **Release notes**: reuse an open `Update release notes` task; do not raise a second.
-7. Never reopen a Done/Removed task; never close a Queries task yourself unless `queriesAnswer.answered` is true.
+7. Never reopen a Done/Removed task yourself (people may reopen a send-back for you - that is fine, see 5.3);
+   never close a Queries task yourself unless `queriesAnswer.answered` is true.
+8. **Teams, on every hand-back that puts a task on a person's list** (fresh card 10.1, fix round, Queries, Spec
+   Review): `node C:\Users\RupertWoolger\.claude\ncompass-backlog\teams-notify.js --to <their email> --title
+   "<what is waiting>: <card id> <short title>" --text "<one or two lines; the task's state>" --url <task URL>
+   --link-text "Open task <taskId>"`. It sends only to people in `teams-notify.json` (Neil, Ian - 9 Dec 2026) and
+   no-ops until the webhook is set; never let it block the hand-back, but report a `failed` line.
 
 ### 10.3 KB check (PBIs only; skip silently for Bugs)
 `devops-link docs search "<module>"` and `docs search "<card title>"`; record the outcome as

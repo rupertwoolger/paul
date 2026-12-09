@@ -42,7 +42,9 @@ from the `.vbproj`; `Try` in a method with `On Error`. Check every rule, not jus
 
 Not findings: personal taste, anything no written rule covers, design choices, test coverage, wording of notes.
 If a line looks wrong but no rule says so, put it under "Not rules - worth a look" (at most five), never in the
-findings.
+findings. Also list there, beyond the five, any added file or routine that no Acceptance Criteria line or send-back point asks for, and
+any changed screen missing a UI basic: an edit with no way to back out, current state not shown on open, no busy
+indicator on a slow action, a warning before Save, a one-off icon or colour (22471, 24086, 24173, 23716).
 
 ## 4. Report (your final message, nothing else)
 
@@ -53,7 +55,7 @@ RULES-CHECK <CLEAR | N FINDINGS> - card <id>, head <sha>, rules read from origin
    Fix: <one line>
 ...
 Precheck hits dismissed: <file:line - why it is not a break> (or none)
-Not rules - worth a look: <up to five, or none>
+Not rules - worth a look: <up to five, plus every unasked-for file or routine, or none>
 ```
 
 Be exact and complete: the builder fixes exactly your list and nothing else, and you will be run again on the

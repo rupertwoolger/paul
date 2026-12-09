@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: b07c3ed3-7dfd-42e5-82a3-bb6bae6ca7a4
-  modified: 2026-08-31T13:49:45.808Z
+  modified: 2026-12-08T12:51:06.024Z
 ---
 
 Developers on this project work from **Tasks in "Ready to Start" or "In Progress"** — a bug card
@@ -51,6 +51,11 @@ Azure DevOps rules that bite:
   `--value ""` is refused as "No content given".
 - Creating a **Bug** requires `Microsoft.VSTS.Build.FoundIn` (free text, e.g. `11.17pr208`) and `Custom.Owner`; a **Product Backlog Item** also requires `Custom.Owner` - pass it on `create` as `--field "Custom.Owner=<email>"` (works, verified 2026-10-12 on 22383) - and
   `Custom.Owner` (identity), or the create 400s with TF401320. Tasks need neither.
+  **All extra fields go in ONE `--field`, semicolon separated** - the argv parser keeps only the last
+  repeated `--field`, so a second one (e.g. FoundIn) silently drops Owner and the 400 says "InvalidEmpty"
+  (25738, 8 Dec 2026). A card created with no `--parent`/`--sibling` lands on the project-root Area (the
+  CLI refuses to write Area afterwards), so put `System.AreaPath=NCompass Advanced Retail\NCompass` in that
+  same `--field` at create.
 - `Custom.Owner` and `System.AssignedTo` are different people on these cards — Owner tends to be the
   responsible developer, Assigned To whoever holds it now. Ask which is meant.
 

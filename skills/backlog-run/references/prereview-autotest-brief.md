@@ -19,6 +19,11 @@ notes drafts (`test-script.md`, `testing-notes.md`).
   (22499: the API called in-process; 24372: mailbox and AI simulated; 24086).
 
 ## Rules
+- **Hosting StockSales / NCompass.API: point it at this PC first (3 Dec 2026).** The committed StockSales
+  `web.config` sets `SQLServer` (twice) to `SUPPORT-SVR2\NCOMPASS`, the Support server. Before the first call, set
+  every `SQLServer` value in your hosted copy to `localhost\NCOMPASS` and the database to your own `...Test` one, then
+  confirm the connection target (e.g. a token call logged against your database). Never let a hosted build reach
+  another server; a call that does is stopped and reported, never retried.
 - **No NCompass windows** (Rupert works on this PC in the daytime). Never launch NCompass.exe or take
   `C:\Temp\nc-desktop.lock`. Drive the rules in-process from a harness (library calls, API objects, SQL against your
   own database). A step that can only be judged on screen is "What is left for a person".
@@ -33,6 +38,8 @@ notes drafts (`test-script.md`, `testing-notes.md`).
   `e2e/db/pretest-25169/upgrade-db.ps1`.
 - Hold `C:\Temp\nc-build.lock` only around MSBuild/vstest.
 - Never fix product code, never change an expected result to match the code, never test wording or constants.
+- A message that sends the user somewhere ("details are in the error log", "emailed to ...") is checked: what it names
+  must really be there after the run (24794).
 - Commit your harness and tests to `test/<card>`, cut from the builder's head, and push it with
   the bot credentials only once the coordinator says the card's branch is pushed - until then commit locally. No PR.
 - Prove each check can fail: run it once against the target branch without the card's change and note which fail.

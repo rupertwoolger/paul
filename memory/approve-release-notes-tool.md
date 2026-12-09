@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: reference
   originSessionId: f80bd07e-1bd5-4847-9285-ff1e7d7090fe
-  modified: 2026-12-01T10:17:55.966Z
+  modified: 2026-12-07T07:24:26.711Z
 ---
 
 `~\.claude\ncompass-backlog\approve-release-notes.ps1` (+ `approve-release-notes.js` helper), built 2026-10-20 for the 11.18 release.
@@ -35,3 +35,5 @@ Related: [[release-notes-right-first-time]], [[ncompass-release-capacity-fields]
 **Pills filter (9 Nov 2026, Rupert asked):** the count pills at the top of both pages are buttons; clicking one shows only that status (remembered per browser), clicking again shows all. Page sources now kept in `rn-review-pages\` as `release-notes-review-1119.html` and `release-notes-review-open-pr.html` (open-PR page groupOrder starts with "BAW - for this week"). Build any new release-notes page from these so it keeps the filter.
 
 **11.21 page (28 Nov 2026):** https://claude.ai/artifact/HEAfAo5mQ6M97gG5m62uc1 - source `rn-review-pages\release-notes-review-1121.html` (the 11.19 page with the version swapped), db declared `{db:{}}`. Seeded with the 9 merged-into-1121 cards that still have Rupert's open RN task; the other 7 merged cards already had Content and no task. Card list = `Merged PR` commits on origin/releases/1121 not on 1120 (most are placeholder-version cards, so `-Version` finds none: use `-IdsFile`). The auto-mode classifier refused `approve-release-notes.js` even for its read-only md step, so I built the md files from the fetched fields; the apply step will need Rupert's go-ahead.
+
+**11.22 page (7 Dec 2026):** https://claude.ai/artifact/CxVhBfH2NivxYqMQXM8yhn - source `rn-review-pages\release-notes-review-1122.html` (the 11.21 page, version swapped), db `{db:{}}`. Seeded with 25335 and 25410 (merged into 1122 not 1121, Rupert's RN task open); 11 other merged cards already had Content. Seed files in `C:\Work\rn-1122\seed`. The classifier gave no verdict on approve-release-notes.js, so the md came from the fetched drafts.

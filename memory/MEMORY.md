@@ -1,10 +1,10 @@
 # Memory Index
 
 ## Build, tooling, environment
-- [Paul/Paula tooling NOT backed up](paul-paula-backup-pending.md) — not in git; code+config only decided; ask Rupert for the destination (asked to be asked 9am 3 Dec)
+- [Paul/Paula backup on GitHub](paul-paula-backup.md) — rupertwoolger/paul (private), code+config; refresh-backup.ps1 in C:\Work\paul-backup
 - [Menu + security + licence pattern](ncompass-menu-security-pattern.md) — secured menu items, licences; MSBuild
 - [Build/test infra](ncompass-build-test-infra.md) — NCompassLib.Tests + vstest x86; SolutionDir quirks
-- [devops-link CLI env](ncompass-devops-link-env.md) — PATH prefix; session.json clobber; command traps
+- [devops-link CLI env](ncompass-devops-link-env.md) — PATH prefix; session.json clobber; command traps; [task --description is text](devops-link-task-description-is-text.md) — use update --file (Markdown); PowerShell only
 - [ADO Command timeout trap](ncompass-ado-command-timeout-trap.md) — Command 30 s ignores connection 500 s
 - [Shared ID pools: schema-branch-first](ncompass-enum-pool-collisions.md) — reserve step/enum values first; [Schema ledger from 11.20](schema-ledger-from-1120.md) — ledger step files; enums still reserved; [Shared schema worktree sweeps edits](schema-worktree-shared-sweep.md) — check status; edit+commit at once
 - [Sibling calculus/ncompass.api repos](ncompass-sibling-repos.md) — cross-repo card = NC PR + api branch
@@ -31,11 +31,13 @@
 - [Style rules need Rupert's OK](style-rules-need-rupert-confirmation.md) — fix only flagged lines meanwhile
 - [Chris Weeks duplicate identity](devops-chris-weeks-duplicate-identity.md) — assign by name, not bare email (NOCONFLICT duplicate, 30 Nov)
 - [Paula auto-triage trial](paula-autotriage-trial.md) — ran 2 Dec: 16 jobs, 0 high-confidence; review page for marking; closed jobs not run
+- [Paula live queue controls](paula-live-queue-controls.md) — live 3 Dec 14:09; paula-ctl status + Sam live log every tick; pause only on Rupert's word
 - [Copilot Support = "Paula"](ncompass-copilot-support.md) — Support questions via service jobs; local only, off DevOps; access granted 26 Nov; API card 24811; [Cards citing a service job](cards-citing-service-jobs.md) — read SJ via Paula's API read-only, spec to AC, Spec Review by raiser; never raise cards from Paula
 
 ## Backlog loop and Cocoder pages
 - [Backlog queue system](ncompass-backlog-queue.md) — /backlog-triage + /backlog-run, tags as queue; [Backlog WIQL is user steering](backlog-wiql-is-user-steering.md) — query scope changes are deliberate
 - [Tick between direct requests](tick-between-direct-requests.md) — run tick.ps1 after each request; watcher never re-wakes for seen cards (Dan's cards missed 2 Dec)
+- [Rupert away 4-8 Dec](rupert-away-4-8-dec-2026.md) — NC windows 24/7 to Tue 06:00; spend to 99% before Mon reset; his work list; 22471 ask Sun 15:00
 - Tick rules: [3c misses open PRs](backlog-already-fixed-check-misses-open-prs.md) — git-log can't see unmerged PRs; [Drain before waiting](backlog-run-drain-before-wait.md) — re-run tick checks before wakeup; [Triage every tick](backlog-run-triage-every-tick.md) — re-run the saved query; [Coding Version + Done sweeps](coding-version-sweep.md) — CVSET/DONE in tick
 - Loop mechanics: [Loop wake-ups](loop-wakeup-rollover.md) — backlog-watch.js; never re-add the 5-min cron; [Re-arm the watcher on every wake](watcher-rearm-after-every-wake.md) — even when the tick times out (16 Nov); [Holds + ANSWERED checks](holds-and-answered-checks.md) — holds.js; never hold as text; tick needs timeout 400; [Loop scratch files in triage-tmp](loop-scratch-files-in-backlog-tmp.md) — never %TEMP%; [Idle compaction works](idle-compaction-check.md) — no /compact cron
 - Cocoder pages: [Run Log artifact](cocoder-run-log-artifact.md) — one entries/ row per outcome; [Run Log: status every tick](run-log-status-every-tick.md) — real times; [Decision Queue](cocoder-decision-queue-artifact.md) — read answers every tick, write "actioned"; [Now page for Joe](cocoder-now-page.md) — db status/now every working tick; [Paul Board](cocoder-kanban-board.md) — update every tick with changes
@@ -47,18 +49,20 @@
 ## Subagents and build checks
 - Briefs: [Name the helper, don't prescribe a fix](subagent-brief-no-prescribed-fix.md) (18473); [agent-brief.md](agent-brief-reference.md) — fix-round agents read it; [Agent effort policy](agent-effort-policy.md) — effort on every Agent by kind
 - Agent rules: [Own scratch folders](parallel-agents-scratch-folders.md) — shared temp clobbered; use Write; [Build agents propose notes only](build-subagents-propose-notes-only.md) — I commit knowledge files; [Report writes refused](subagent-report-files-refused.md) — findings in the report; never suggest another tool
-- [Rules check before push](rules-check-before-push.md) — builder stops at RULES-CHECK READY; I run the checker, then pre-review automated testing (1 Dec), then resume; after push the in-flow KB draft agent (2 Dec); [Run new SQL before CLEAR](rules-check-run-new-sql.md) — execute changed SQL on a test DB (21009)
+- [Rules check before push](rules-check-before-push.md) — builder stops at RULES-CHECK READY; I run the checker, then pre-review automated testing (1 Dec), then resume; after push the in-flow KB draft agent (2 Dec); [Run new SQL before CLEAR](rules-check-run-new-sql.md) — execute changed SQL on a test DB (21009); [Rules from the target branch](rules-check-read-rules-from-target-branch.md) — not the session checkout's old CLAUDE.md (23524, 9 Dec)
 - [Fix PR conflicts proactively](proactive-pr-conflict-merges.md) — merge target in, remerge-diff check, push; design calls to DQ (19 Nov)
 - [Review against Coding Version branch](review-against-coding-version-branch.md) — flag other PR targets; [code-review task reuse changes state](task-code-review-reuse-changes-state.md) — check open tasks first
 
 ## Cards, notes, specs
 - [Fix rounds: comment, don't add tasks](fix-rounds-comment-dont-add-tasks.md) — reuse the existing Coding / Automated Testing task each round (Joe, 3 Dec)
+- [Review Comments hand-back (9 Dec)](review-comments-handback-process.md) — PR comments wait for the task; reviewer's Code Review back to In Progress if started; overnight nudge; Teams opt-in (webhook not set)
 - [DevOps child-task breakdown](ncompass-devops-task-breakdown.md) — tasks every card needs, assignees; [Card split pattern](ncompass-card-split-pattern.md) — sibling children, Owner/Priority copied, cocoder-skip
 - Spec rules: [Card spec as implemented](card-spec-as-implemented.md) — as-built spec into AC, keep Description; [Spec cards need a review Task](spec-cards-need-review-task.md) — 'Spec Review - <title>', same run; [Legacy replacement: parity first](legacy-replacement-parity-first.md) — file:line inventory as AC; [Cards from chat: write the report](cards-from-conversation-write-a-report.md) — plain words; code in CN
 - Field formatting: [DevOps fields in markdown](devops-fields-markdown.md) — comments plain + @mention only; [ADO markdown: raw < truncates](ado-markdown-raw-lt-truncates.md) — devops-link escapes, REST/Test Tools must; [Comments in headed sections](card-comments-sectioned-layout.md) — h3, bullets, numbered steps (Sam, 30 Nov); [Notes replace on open cards](notes-replace-not-append-on-open-cards.md) — IRN/testing overwrite
 - Asking: [Scoping in chat: ask where it goes](research-lands-on-the-card.md) — card, chat, or both; [Ask or flag assumptions](ask-or-flag-assumptions.md) — money/stock/customer: ask; else Assumption line; [Docs or code? ask (interactive)](test-queue-check-docs-first.md) — never for card-driven work
+- [Magento modules: we write our own](magento-modules-written-in-house.md) — tech spec + third-party reference only
 - [Settings: yes means do it](settings-yes-means-do-it.md) — 'Include X' (default Yes), never 'Leave out X' (23802); [Dialog button placement](ncompass-dialog-button-placement.md) — accept bottom right, cancel bottom left; [Tests: real rules, not wording](tests-real-rules-not-wording.md)
-- Releases: [Release capacity from ADO fields](ncompass-release-capacity-fields.md) — test estimates ~1.6x high; Nov: David ~2 tests/day, queue grown by Cocoder PRs; [Release notes right-first-time](release-notes-right-first-time.md) — Draft vs Content; [Bulk release-notes approval](approve-release-notes-tool.md) — review artifact, then apply script; [Pending-version flow](ncompass-pending-version-flow.md) — placeholder cards base on schema branch (1122 from 1 Dec, set by the release runbook); [11.17 skipped](ncompass-1117-skipped.md) — ship in 11.18; [11.20 bundle 23259](ncompass-1120-bundle-23259.md) — untested 1120 branch; Merge tasks open
+- Releases: [Release capacity from ADO fields](ncompass-release-capacity-fields.md) — test estimates ~1.6x high; Nov: David ~2 tests/day, queue grown by Cocoder PRs; [Release notes right-first-time](release-notes-right-first-time.md) — Draft vs Content; [Bulk release-notes approval](approve-release-notes-tool.md) — review artifact, then apply script; [Pending-version flow](ncompass-pending-version-flow.md) — placeholder cards base on schema branch (1123 from 9 Dec, set by the release runbook); [11.17 skipped](ncompass-1117-skipped.md) — ship in 11.18; [11.20 bundle 23259](ncompass-1120-bundle-23259.md) — untested 1120 branch; Merge tasks open
 - [Allens cards: single-card run](allens-cards-need-single-card-run.md) — base feature/20318; never tag
 
 ## Testing
@@ -77,6 +81,7 @@
 - [RDS menu freeze](ncompass-rds-menu-freeze.md) — Bug 20864; [11.19 freeze: phantom MDIContainer](ncompass-1119-freeze-userpreferencechanged.md) — 21319; dump kit
 - [Marketplace specs 21009/21024/21025](ncompass-marketplace-spec-cards-2026-09.md) — Mirakl; [eBay API migration review (1185)](ncompass-ebay-api-migration-review-1185.md) — 10 open decisions; [TVA Shopify selective sync 23264](ncompass-tva-shopify-selective-sync-23264.md) — PR 3841; [Channel status cache (4165)](ncompass-channel-status-4165.md) — before 22497; [Product recommendations 22497/8](ncompass-product-recommendations-spec.md) — Magento links
 - [EWS retirement vs email sweeps](ncompass-ews-retirement-email-sweeps.md) — EWS gone 2027-04-01; PBI 21405
+- [NCompass Setup installer 25503](ncompass-setup-installer-25503.md) — stacked on 21700, PR 4136; no workstation rows; Sam ACL query
 - WebUpdate: [Auto-update design, PBI 21700](ncompass-webupdate-kb-draft.md) — no code until review + go-ahead; [Lead-server-first updates plan](ncompass-lead-server-update-plan.md) — staged build to ExpectedBuild35
 - [Shipping options redesign](ncompass-shipping-options-redesign.md) — artifact, 4 phases, engine traps
 - Agreements: [Wizard pre-review (18296)](ncompass-agreement-wizard-prereview.md) — PRs 3350-3367; [Wizard page](agreement-wizard-ian-page.md) — CR 18312 / Test 21760; [Merge review 1 Oct](ncompass-agreement-merge-review-2026-10-01.md) — Go Cardless; [Support Maintenance review (21713)](ncompass-support-maintenance-review-21713.md) — 14 defects
@@ -90,7 +95,7 @@
 - HR: [Carry-over 22414/22415](ncompass-hr-carry-over-22415.md) — 12 defects + button; [HR Analytics (22452)](ncompass-attendance-insights-proposal.md) — WebUI-only; [HR gap cards 2 Nov](ncompass-hr-gap-cards-2026-11-02.md) — 23472-23477 + 18577; [Neil's review checklist](hr-neil-review-checklist.md) — A1-A11; 24721 on Fable; 17427/23475 tests held
 - Staff analytics: [Proposals](ncompass-staff-analytics-proposals.md) — 22853/22855/22857; [Build](ncompass-staff-analytics-build.md) — feature/staff-analytics off 1119, ONE PR; [Team Jobs in Anywhere (23191)](ncompass-team-jobs-23191.md) — blocked by 22629/22855/23168
 - Projects: [Full WebUI (23168)](ncompass-projects-webui-23168.md) — tasks 23169-23176; Build Board; [23168 is the PR (16 Nov)](projects-main-line-20083.md) — Neil's changes merged INTO feature/projects-webui (PR 3830); 3929 findings 15288-97 there
-- [Dalzells package 22563](ncompass-dalzells-package-22563.md) — specs + 9 mock-ups; Jordan
+- [Dalzells package 22563](ncompass-dalzells-package-22563.md) — specs + 9 mock-ups; Jordan; add-ons PBI 25485 (4 Dec)
 - Anywhere: [Links 22748-22751](ncompass-anywhere-links-22748.md) — off/test/live setting; [Test server (24928/24929)](ncompass-anywhere-test-server-24928.md) — <card>.test.findesolutions.com; build after spec review 24931
 - [DevOps stage sync 23273](ncompass-devops-stage-sync-23273.md) — IDs 6501-6504; review to Joe
 - eSign: [Integration 23689](ncompass-esign-23689.md) — PR 3904; reserved IDs; [PDF documents (23691)](ncompass-esign-pdf-documents.md) — attachments store planned
@@ -98,3 +103,4 @@
 - [WAS pair scanning (24173)](ncompass-was-pair-scan-24173.md) — queued fable, held by Neil's task 24174
 - [Repricing 22678 decisions](ncompass-repricing-22678.md) — all queries decided 17 Nov; depends on 19877, 8373
 - [Multi-currency design (Nov 2026)](ncompass-multi-currency-design.md) — settled decisions; rate-feed card 25286 (Dalzells, Sprint) with Backlog run
+- [Shared tasks / guest access design](ncompass-shared-tasks-guest-design.md) - federated guests on the NC-to-NC supplier link; host licensed, guest free (7 Dec); no card yet

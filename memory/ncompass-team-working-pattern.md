@@ -5,14 +5,14 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 8035327d-25ad-40b6-bb13-06684d035bda
-  modified: 2026-10-14T08:34:29.572Z
+  modified: 2026-12-06T17:41:49.766Z
 ---
 
 Normal working pattern (Rupert, 2026-09-30):
 
 - **Neil Cumpstey** — 08:00–16:30, **Monday–Thursday** (not Fridays).
 - **Ian Woodcock** — 07:00–15:30, **Wednesday–Friday** (not Mondays or Tuesdays).
-- **David Fogarty** — 09:00–17:30, Monday–Friday.
+- **David Fogarty** — 09:00–17:30, Monday–Friday. **Off all of Mon 7 – Fri 11 Dec 2026** (Rupert, 6 Dec); recorded in release-runway-steering.json scheduleExceptions.
 - **Joe Fisk** — 09:00–17:30, Monday–Friday.
 
 Those four are **dedicated** to development and testing (Joe was added later on 30 Sep, when Rupert

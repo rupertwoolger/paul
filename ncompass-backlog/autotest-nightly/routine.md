@@ -10,7 +10,7 @@ Weeknights, in the 01:00-05:00 slot. The session's cron fires about 01:13 Monday
   - is held in holds.json;
   - has no Test Script.
 - **Stop picking** when either:
-  1. the manual time left for David on the processed cards, plus the reduced estimates already on cards automated earlier and still waiting for him, adds up to 6 hours (360 min); or
+  1. the manual time left for David on the processed cards (the tt-sim estimate, set-up included), plus the reduced estimates already on cards automated earlier and still waiting for him, adds up to 6 hours (360 min); or
   2. the night has spent 2M tokens. The tokens are measured from the agents' usage lines; stop starting new agents at about 1.7M.
 - Run up to 3 agents at once, in waves.
 
@@ -20,6 +20,9 @@ Each card is one agent (opus, effort high), briefed with C:\Users\RupertWoolger\
 - its token cap is 350k;
 - simple cards aim for full clearance, leaving at most a quick look for David; larger cards automate the mechanical tests.
 - **Retest:** a card whose fix round has finished since the last night is retested. Re-run all of its automated checks on the new head; the Test Script's Re-run line says what changed.
+- **Read back as Test Tools before counting a card done.** The coordinator runs `node C:\Users\RupertWoolger\.claude\ncompass-backlog\test-scripts\tools\tt-sim.js <card>` on every card an agent reports. A Start label that disagrees with the report, an estimate that is not the card's test estimate, or any unexplained flag sends the card back to its agent before the morning summary. The summary's "David's minutes" come from tt-sim, not the agents' reports.
+- **Files and set-up are part of the card**: sample files and `setup-<card>.sql` (brief step 2a) are attached to the Test task in the same run. A card whose set-up David must still do by hand says so, with the minutes, in the Run Log entry.
+- Use only your own scripts; never run another agent's scripts.
 
 ## Defects: fix round, then retest
 For each real defect, the agent raises "Coding - Failed Testing - <card title>" (devops-link task failed-testing <card> --state "To Do", then "Ready to Start"), assigned to Copilot Coding, listing each failure by step with Steps, Expected and Actual. The agent never fixes product code itself.

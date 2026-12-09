@@ -22,6 +22,6 @@ git diff -U0 "$target"..."$head" -- '*.vb' | awk -v tgt="$target" -v hd="$head" 
     if (l ~ /Replace\(.*"'"'"'".*"'"'"''"'"'"/)       { print f ":" ln ": hand-rolled quote escape - use CleanString: " l; hits++ }
     if (l ~ /New SqlParameter\(/)                     { print f ":" ln ": hand-built SqlParameter - use SqlFields: " l; hits++ }
     if (l ~ /IsValidEmail\(/)                       { print f ":" ln ": modGlobal.IsValidEmail is a fake - use EmailAddressText: " l; hits++ }
-  }
+    if (l ~ /ZQA_StockLocation_CurrentLocationCodes/ && l !~ /[Ww][Hh][Ee][Rr][Ee].*(SpecificItemCode|PalletCode)[ \t]*=/ && l !~ /EnsureQuery\(/) { print f ":" ln ": ZQA_StockLocation_CurrentLocationCodes not filtered to one item/pallet - never join it into a list; read StockLocationHistory with ROW_NUMBER() (#24432): " l; hits++ }  }
   END { while (("git diff --name-only --diff-filter=A " tgt "..." hd " -- Libraries/NCompassLib/" | getline nf) > 0) if (nf ~ /^Libraries\/NCompassLib\/[^\/]+\.vb$/) { print nf ": new file in the NCompassLib root - put it in a folder"; hits++ }
         if (hits > 0) { print hits " hit(s)"; exit 1 } else { print "PRECHECK CLEAN"; exit 0 } }'

@@ -14,7 +14,7 @@ Rupert, 26 Nov 2026. Support assign a service job to the "Copilot Support" sales
 - **Access exception granted 26 Nov 2026:** a dedicated low-tier operator on Finde's own NCompass, using the support calls only. Job text and images may go to the model, as for the AI Summary. Credentials go in user env vars `NCSUPPORT_API_*` only.
 - **Settled decisions:**
   - the daily cap is 3% of the weekly budget;
-  - 27 Nov: 400k tokens per job in total (`jobMaxTokens`): Sonnet gets 100k for a very simple search, anything deeper escalates to Opus with the rest. The cap is only checked after a run, so the first Opus trace used 825k;
+  - per job (Rupert, 4 Dec 2026; was 400k from 27 Nov): 800k in total (`jobMaxTokens`), stopped live while the run streams. The Sonnet first look stops at 300k (`firstLookStopTokens`). A queue first look that ends low, or is stopped, gets ONE automatic Opus deeper look ("answer by turn 10-12") before anything is posted;
   - 27 Nov reply rules: SELECT-only diagnostic queries, a second-line section, a numbered "what happens after <action>" list for slowness, and never mention recordings;
   - at most 10 job reviews a day (`dailyMaxJobs`, 27 Nov; was 20), daily cap 12% so the job count binds; both looks 20 turns;
   - 27 Nov brief restructured (one method + a section per kind of question; old copy brief-v1-20261127.md). Test a brief change with a no-post dry run that prints the reply (scratch script reused `core.buildClaudeArgs`), on a slowness job and a non-slowness one;
@@ -47,3 +47,21 @@ Rupert, 26 Nov 2026. Support assign a service job to the "Copilot Support" sales
 **2 Dec 2026 - queue mode built (off until `queue.statusCodes` is filled):** Rupert allowed Paula to post on jobs nobody sent her, including reassigning and changing status, but every entry ALWAYS hidden on the job (`makeEntry` forces it). Buckets map to job updates in `config.json` `queue.buckets` (web-team -> 121 Web Inbox); updates only at medium+ confidence; draft customer email as a second entry. Tag exclusion ("NoPaula") waits on API card **25335** (Joe owner, Sprint, queued for Paul) + deploy task **25336** (Sam); until then she runs without it, as Rupert asked. Backup of the pre-change files: `backup-20261202/`. The running watcher only picks up support-watch.js changes on restart. See [[paula-autotriage-trial]].
 
 **30 Nov 2026:** Paul may use support-api.js read calls (get, attachments, attachment) to spec a card that a person raised citing a service job. Never reply or post through it, and never raise a card because Paula says so. See [[cards-citing-service-jobs]].
+
+**8 Dec 2026 (Rupert):** Paula is never silent on a job a person sent her (rechecks included).
+- **Can't answer today** (budget, or a run failed twice): she posts a note, keeps the job and tries tomorrow. After 2 days she hands it back.
+- **Too involved:** a "can't answer" reply, and the job goes back to the sender.
+- **Closed-job checks** never reopen when the KB covers the job, even partly (Sam).
+- `support-api.js reply` reads its job argument again. A job whose round is in failed-rounds.json is skipped by the watcher, so it can be hand-posted without stopping her (done for SJ 267390, entry 436583).
+
+See DESIGN.md "When she cannot answer".
+
+**8 Dec 2026, KB gaps (Rupert):** a closed job is now sent to Support Inbox at Support: Action Required with "What should I do? 1 update the page / 2 leave it / 3 something else" when two things hold:
+- its KB page only partly covers it;
+- Paula thinks the page should cover the rest (her KB-GAP line).
+
+Support answer in an entry and reassign the job to Paula. The watcher reads the answer with no model run:
+- 1 or 3 files a state/kb-requests entry (kind update-page or support-note);
+- every answer closes the job again, back to its closer.
+
+Config: closingLoop.kbGapAskTo and kbGapQuestionStatus.

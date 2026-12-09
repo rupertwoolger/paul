@@ -24,11 +24,11 @@ moment a run tick loads it.
 inbox** - any Task a person has assigned to *Copilot Coding* in *Ready to Start* - brings work
 *back*: a tester's question from the Test Tools runner (served first), a reviewer's changes, a
 tester's defect, an answer to the loop's own questions, a request for a Test Script, or a
-hand-written brief (step 2a). The **pull request comment inbox** brings back the review comments
-nobody raised a Task for - a reviewer reading a draft PR comments on the line, which is what
-reviewers actually do, and no Task and no tag ever records it (step 2c). Both inboxes are read
-before the saved query on every tick and drained back to back, because a person is waiting on each
-item; the pacing interval applies only between new-work items.
+hand-written brief (step 2a). **Review comments on a PR wait for the reviewer's
+`Coding - Review Comments` task** (team process, 9 Dec 2026) and then arrive through the same
+inbox; overnight, threads left with no task get one nudge (step 2c). The inbox is read before the
+saved query on every tick and drained back to back, because a person is waiting on each item; the
+pacing interval applies only between new-work items.
 
 **Testers' questions from Test Tools 1.24 are not a tick's work.** They arrive as comments on a
 card's one `Questions - <card title>` task, tagged `paul-questions`, and are answered by the
@@ -311,11 +311,9 @@ both from disk and the server, never from conversation memory:
   so it would not re-enter the inbox, and the person who handed it over would be waiting on
   nothing.
 - **A `prComments` record in `items\*.md` with no reply posted**: a crashed pull request round.
-  Re-run `devops-link pr inbox` (no `--since`) — a thread the previous tick answered is no longer
+  Re-run `devops-link pr inbox --pr <prId>` — a thread the previous tick answered is no longer
   listed, because the bot's own reply is what takes it off. Whatever is still listed is what is
-  still owed, so resume from there; the record's `branch` says where. This is why
-  `lastPrInboxAt` advances only on a completed pass: a watermark written mid-round would hide
-  exactly the threads that were never answered.
+  still owed, so resume from there; the record's `branch` says where.
 - **Never `checkout -B` over an existing `feature/<id>-*` branch** — `-B` silently resets it and
   discards a crashed run's commits. If the branch exists, inspect it first (step 4).
 
@@ -404,7 +402,7 @@ tasks on that version, the runway timeline, the next hotfix's BuildNumber): rela
 - Weekly window: if `weeklyResetDay/Time` are set, spend down to the threshold and pause to
   the reset; leave headroom rather than gambling on estimates - the floor margin is the contract.
 - **Both inboxes are exempt from the interval and the governor.** Their items are drained back to
-  back (steps 2a and 2c) because each one is a person waiting; the limit warning and
+  back (step 2b) because each one is a person waiting; the limit warning and
   `pauseAtPercent` above are the only things that stop a drain. The interval and the projection
   apply between *new-work* items only.
 
@@ -435,12 +433,12 @@ arrived mid-drain is taken in the same pass. For each item, in order:
 | `action` (`kind`) | What to do |
 |---|---|
 | `tester-question` (`tester-question`) | *Answering a tester's question*, below. A tester is mid-round waiting on it. |
-| `fix-round` (`review-changes`, `failed-testing`) | Step 3b on the parent - it reports the open send-back - then steps 4-7 as a fix round. The task description is this round's requirement; the card is background. `failed-testing` is `Coding - Failed Testing - <card>`, which NCompass Test Tools raises and assigns to Copilot Coding when a guided round ends with failures, or the `Fix - <card>` that its 1.23 release raised: the same send-back. |
+| `fix-round` (`review-changes`, `failed-testing`) | Step 3b on the parent - it reports the open send-back - then steps 4-7 as a fix round. The task description is this round's requirement; the card is background. `review-changes` includes `Coding - Review Comments - <card>` (team process, 9 Dec 2026): the reviewer has left comments on the PR, set their Code Review back to To Do, and the comments are the requirement - *Review comments round*, below. **A reopened send-back** (`devops-link state-history <taskId>` shows an earlier `Done`) is fine and expected (fewer tasks): this round's requirement is what was added after that `Done` - comments, or a changed description - plus the PR threads; the older text is history, already done. `failed-testing` is `Coding - Failed Testing - <card>`, which NCompass Test Tools raises and assigns to Copilot Coding when a guided round ends with failures, or the `Fix - <card>` that its 1.23 release raised: the same send-back. |
 | `answer` (`queries`) | Step 3b on the parent: `queriesAnswer.answered` is true (`basis: "assigned-to-bot"` at the least). Record the reply - the comments it quotes, or the task description when the reply was typed there - in `items\<id>.md`, close the task (`devops-link task queries <parentId> --state Done` - the CLI allows it only when it detects the reply itself), retag `--remove cocoder-questions --add cocoder-ready-<tier>` (tier from the triage record; ask via the single-card rule when there is none), and continue at 3c as a fresh build. No reply anywhere - no comment after the task was raised and an empty or template description - → hand it back (point 4) asking for the answer as a comment on the card. |
 | `build` (`coding`, `merge-schema`) | Steps 3b-7 on the parent as a named single-card run (`/backlog-run #<parentId>` semantics): the tier comes from the run default rather than a question, everything else unchanged. A `merge-schema` task means the developer has merged the schema branch into the existing feature branch (step 5d): close the task, retag `--remove cocoder-questions --add cocoder-ready-<tier>`, and build on that branch - `schema sync` runs again first and should now report nothing to merge. |
 | `test-script` (`test-script`) | Step 3f on the parent: write its Test Script and shorten its Notes for Testing. No branch, no code, no PR. |
 | `test-script`, by title (`Expand Test Script - <card>`) | Arrives as `brief` (the inbox does not know the title yet). NCompass Test Tools raises it when a tester answers No to "Do these tests cover everything this card changes?" at Testing Finished; its description holds what the tester said was missed, the round and the build. Handle it as `test-script`: step 3f, *Expand Test Script*. |
-| `brief` (anything else, or no recognised kind) | A tester's question about the parent's Test Script typed by hand (a free title, as 21167's 23361, 23371 and 23372 were) is answered exactly as a `tester-question`. Otherwise the task description is the requirement and the parent, if any, is background. Where the brief needs code it takes the parent's base branch per *Base branch per card* (the schema branch for a placeholder card) and a `feature/<parentId>-<slug>` branch (`feature/<taskId>-<slug>` for a task with no parent, and the PR links the task - a Task has no Test Script field, so its notes are three writes, not four); where it does not - a KB check, an investigation - the outcome is a comment on the parent (on the task itself when there is no parent). |
+| `brief` (anything else, or no recognised kind) | **First, is it a send-back under another title?** People type these by hand ("Review changes - <card>", 25665 on 25482). If the parent has an open PR from this loop and the task's title or description reads as review feedback - look at the comments, change something on the PR, "review changes" - handle it as `fix-round` (review comments round included); say in `items\<id>.md` that it was read as one and why. A tester's question about the parent's Test Script typed by hand (a free title, as 21167's 23361, 23371 and 23372 were) is answered exactly as a `tester-question`. Otherwise the task description is the requirement and the parent, if any, is background. Where the brief needs code it takes the parent's base branch per *Base branch per card* (the schema branch for a placeholder card) and a `feature/<parentId>-<slug>` branch (`feature/<taskId>-<slug>` for a task with no parent, and the PR links the task - a Task has no Test Script field, so its notes are three writes, not four); where it does not - a KB check, an investigation - the outcome is a comment on the parent (on the task itself when there is no parent). |
 
 4. **Every exit is truthful.** Done → the task is `Done` and the hand-back (step 5a) is created
    as usual; where nothing was coded, the outcome comment *is* the hand-back. A gate refusal -
@@ -486,55 +484,45 @@ the answer under the step, so the answer is a **comment on the question Task**, 
    `inbox` (step 7). A question whose card cannot be read is handed back as *Every exit is
    truthful* says.
 
-### 2c. The pull request comment inbox - review comments put to Cocoder (queue runs only)
+### 2c. Review comments on pull requests - wait for the task (team process, 9 Dec 2026)
 
-Run `devops-link pr inbox --since <lastPrInboxAt>` from the worktree **after** the inbox drain and
-**before** the saved query, every tick. Use `--days`-free first-run behaviour by simply omitting
-`--since` the first time, when `backlog.json` carries no `lastPrInboxAt`; store the reported
-`checkedAt` back as `lastPrInboxAt` **only once the pass completes**, exactly as `lastDoneCheckAt`
-is handled — advancing it past an item that was not finished is how a reviewer gets ignored for good.
+**PR comments never start a round on their own.** A reviewer writing several comments on one PR is
+mid-review; acting on the first would start building before the rest arrive. The trigger is the
+reviewer's task: they finish commenting, set their Code Review task back to `To Do`, and raise
+`Coding - Review Comments - <card>` (or Review Changes, or a title of their own - see `brief` in
+2b) in `Ready to Start`, assigned to Copilot Coding. It arrives through the inbox (2b) as a
+`fix-round`. The watcher no longer wakes on PR comments, and a tick no longer runs `pr inbox` to
+find work - `lastPrInboxAt` is kept only for history.
 
-Azure DevOps has no assignee on a comment thread, so the CLI defines what is Cocoder's: a thread
-that **@-mentions** it, on anybody's pull request; or **any unaddressed thread on a pull request
-Cocoder opened**, unless the thread names somebody else — a reviewer who names a person is asking
-that person, not the bot. A thread whose newest comment is the bot's own is never listed, so a
-reply is what takes it off the list and a reviewer's follow-up is what brings it back. Each item
-carries the whole exchange (`comments`), `filePath`/`line`, the PR's real `branch`, `workItemIds`,
-and `openedBy` — who the hand-back goes to.
+**Overnight nudge, no tokens:** once a night after 01:00 the watcher runs
+`ncompass-backlogpr-nudge.js`. Every thread still put to the bot (an @-mention on any PR, or an
+unaddressed thread on this loop's own PR) with no reply, over an hour old, on a card with no
+send-back or bot task already open, gets `pr reply --awaiting-task --mention <lastCommentBy.id>`:
+a fixed reply tagging that person and asking whether they forgot to raise the task. The fixed phrase
+takes the thread off the everyday list but not off a fix round's (`pr inbox --pr` still claims it).
+Results: `pr-nudge-last.json`, `pr-nudge.log`. Mention a run that nudged anyone in the next tick's
+report, and never act on a nudged thread until the task comes.
 
-Work them **to completion, back to back**, like the inbox: no `minMinutesBetweenItems` gap, no
-governor stretch. Group the items **by pull request** and do one fix round per PR, not per thread —
-several comments on one branch are one build, and one Code Review hand-back. For each pull request:
+#### Review comments round (inside a fix round)
 
-1. **Record it before touching it**: `items\<cardId>.md` (`items\pr-<prId>.md` when the PR links no
-   card) gets `prComments: {pullRequestId, threadIds, branch, lastCommentDate}`, so a resumed tick
-   knows why it is on this branch.
-2. **Work on the PR's own `branch`**, never a branch re-derived from the card title — the PR is
-   what the reviewer is reading, and titles get edited after a branch is named. Check it out in the
-   worktree and move the card to `In Progress` (step 3b's gates still apply: a wrong-repo or
-   blocked-billing PR is handed back at point 5, not worked).
-3. **Action each thread** through the step 4 subagent, with the thread text, file and line as the
-   brief. A comment asking for a code change is work; a comment asking a question is answered in
-   the reply and nothing else.
-4. **Reply on every thread, always**, with `devops-link pr reply <prId> --thread <threadId> --file <f>`:
-   what was changed and where, or the answer, or why it was not done. The reply is what takes the
-   thread off the list, so a thread left unanswered comes back every tick — and a silent fix reads
-   to the reviewer as no fix at all. **Never resolve a thread**: `pr reply` cannot, and that is
-   deliberate — marking a review comment addressed is the reviewer's judgement, the same restraint
-   that keeps this loop from closing a Queries task.
-5. **Build, test and push** as steps 4-6, then hand the card back to **whoever left the comments**
-   as a Code Review task in `Ready to Start`:
-   `devops-link task code-review <cardId> --state "Ready to Start" --assign <openedBy.uniqueName>`.
-   `--assign` is what puts it on the commenter's list rather than the card's assignee — they asked
-   for the change, so they are the one to check it. Where several people commented on one PR, the
-   task goes to whoever opened the **oldest** claimed thread and the rest are named in the replies.
-   A PR linking **no** work item gets no task: the replies are the whole hand-back.
-6. **Every exit is truthful**, as for the inbox. A gate refusal, an unbuildable branch, a comment
-   that cannot be deciphered → reply on the thread saying so, and raise the Code Review task
-   anyway, assigned to the commenter, so it is on a person's list rather than only in a PR.
+Whenever a fix round's card has an open PR from this loop - whatever the send-back's title - the
+PR's comments are part of the requirement:
 
-Pull request rounds count as worked cards in a counted run and are logged to `usage-log.jsonl`. A
-single-card run (`#<id>`) never reads the pull request inbox.
+1. `devops-link pr inbox --pr <prId>` lists every thread on that PR still owed an answer (nudged
+   ones included, `--since` ignored). Record `prComments: {pullRequestId, threadIds}` in
+   `items<cardId>.md` before touching it. With no comments and an empty description the round
+   has nothing to do: hand it back (*Every exit is truthful*) asking what was wanted.
+2. Work on the PR's own `branch`. Action each thread through the step 4 subagent with the thread
+   text, file and line as the brief; a question is answered in the reply and nothing else. One
+   build and one hand-back per PR, not per thread.
+3. **Reply on every thread, always**, with `devops-link pr reply <prId> --thread <threadId> --file <f>`:
+   what changed and where, the answer, or why not. **Never resolve a thread** - marking it addressed
+   is the reviewer's judgement.
+4. Build, test and push as steps 4-6, then hand back as 5a's fix-round block says: close the
+   send-back, and put the **existing** Code Review task back for the reviewer.
+
+A PR linking no card can only be reached by an @-mention; it gets the nudge, and if the person
+replies asking for the change, work it as above with the replies as the whole hand-back.
 
 ### 2. Reconcile with Azure DevOps (queue runs only)
 
@@ -793,7 +781,9 @@ A `kb-documentation` card at `stage: "code"` goes to **step 3e**, not 3c/4.
   Tools raises and assigns to Copilot Coding at the end of a failed round, and the older
   `Fix - <card>` title its 1.23 release used.
   `devops-link get <taskId>` for each: its description is this round's requirement, and the
-  card's own description is background. Move it to `In Progress` (`devops-link task
+  card's own description is background. A reopened one (`state-history` shows an earlier `Done`)
+  asks only for what was added since; and when the card has an open PR from this loop, its
+  unanswered threads (`pr inbox --pr <prId>`) are requirement too - step 2c's review comments round. Move it to `In Progress` (`devops-link task
   review-changes <id> --state "In Progress"`, or `failed-testing`) so the board shows the
   send-back being acted on. Record `fixRound: true`, the send-back task ids, any open Coding task
   from `tasks[]` (whose it is - step 5a closes it) and the latest `pullRequests` entry (the highest PR id - card
@@ -1402,7 +1392,8 @@ Mechanics (full detail in the `devops-work-item` skill's references/tasks.md):
   the implementation, run it locally, nothing was verified against a live database - and now the
   "activate Test, do not merge" direction. `--standing-description` on the `To Do` call writes
   all of that; then move it to `Ready to Start`. It goes to the parent's Assigned To, which is
-  the CLI default - do not clear it.
+  the CLI default - do not clear it. Then send the Teams message (*Handing the review back*,
+  step 4, below) to that person.
 
   ```
   devops-link task code-review <id> --state "To Do" --standing-description [--description "<round-specific>"]
@@ -1431,11 +1422,38 @@ only when the card has none yet.
 devops-link task review-changes <id> --state "Done"      # whichever one was raised
 devops-link task failed-testing <id> --state "Done"
 devops-link comment <existingCodingTaskId> --value "Round N (task <taskId>): <one line each>; head <sha>, PR <id>"
-devops-link task code-review <id> --state "To Do" --standing-description --description "<what changed this round, and what to look at>"
-devops-link task code-review <id> --state "Ready to Start"
+# Code Review - see "Handing the review back" below: reuse the open one, else create
 devops-link task test        <id> --state "To Do" --standing-description --description "<what to retest: the Test Script's Re-run line>"
 devops-link task merge       <id> --state "To Do" --standing-description [--schema-change]
 ```
+
+**Handing the review back** (team process, 9 Dec 2026). The reviewer keeps one Code Review task
+across rounds:
+
+1. **An open Code Review task** (To Do, Ready to Start or In Progress - `tasks[]`): reuse it. Never
+   call `task code-review --state` on it blind. Run `devops-link state-history <crTaskId>`: its
+   `reviewHandBackState` is **In Progress** when the reviewer had started it (set it back to To Do
+   meaning "put it back In Progress when I can carry on") and **Ready to Start** when they never
+   had. Post the round comment (below), then `devops-link state <crTaskId> --state "<reviewHandBackState>"`
+   - skip the state call if it is already there. Its assignee stays as it is.
+2. **No open one** (none, or only Done/Removed - never reopen those): create it with the two
+   `task code-review` calls (`--state "To Do" --standing-description --description "<this round>"`,
+   then `--state "Ready to Start"`), assigned to whoever raised the send-back
+   (`devops-link assign <crTaskId> --to <send-back createdBy>`) - they asked, so they check it.
+   A tester's `Failed Testing` send-back keeps the CLI default (the parent's Assigned To).
+3. **The round comment** on the Code Review task, as HTML with a real @-mention of the reviewer
+   (`<a href="#" data-vss-mention="version:2.0,<System.AssignedTo.id>">@<Name></a>`, read it back),
+   so they get an email: the round, what changed (one line per item, and "replied on N PR threads"),
+   head commit, PR link, the standing "read it, run it locally, nothing was verified against a live
+   database" line and the minutes line.
+4. **Teams**: `node C:UsersRupertWoolger.claude
+compass-backlog	eams-notify.js --to <reviewer email>
+   --title "Review handed back: <card id> <short title>" --text "<round N: one or two lines on what changed;
+   your review is <state>>" --url <Code Review task URL> --link-text "Open task <crTaskId>"`. It only sends
+   to people listed in `teams-notify.json` (Neil and Ian asked, 9 Dec 2026), and does nothing until
+   Rupert has set `TEAMS_NOTIFY_WEBHOOK`. Run it for **every** hand-back that puts a task on a
+   person's list - first delivery, fix round, Queries, Spec Review - with that task's link; a
+   `skipped` or `failed` line never blocks the hand-back, but say `failed` in the report.
 
 The previous round's Merge task is `Done` or `Removed` only if somebody merged or abandoned,
 which a fix round means they did not: `task merge` finds the open one and reuses it (reporting

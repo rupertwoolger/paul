@@ -220,6 +220,7 @@ no new card either way, so the fix keeps the history of the work that needed it.
 | Task | Raised by | Means |
 |---|---|---|
 | `Coding - Review Changes - <card title>` | Whoever reviews the work | Changes wanted before it goes further |
+| `Coding - Review Comments - <card title>` | Whoever reviews the work | Same kind: "I have left comments on the PR" - the reviewer set their Code Review back to To Do |
 | `Coding - Failed Testing - <card title>` | Whoever tests it | A defect in work already delivered |
 
 Two kinds rather than one because the board is read by scanning titles, and "failed testing" on a
@@ -233,10 +234,20 @@ either is non-empty the run is a fix round, and both are handled the same way:
 2. Fix it **on the original card's branch**. No new card, no new branch, no new session batch.
    Coding Notes gets this round appended; Internal Release Notes and Notes for Testing are
    replaced with the full current account and test plan (SKILL.md *Write modes*).
-3. Move that same task to `Done`, then put the card back round the loop:
-   a new `coding` (Done), `code-review` (Ready to Start) and `test` (To Do), each with a
-   `--description` naming the defects it covers plus `--standing-description`; `task merge`
-   finds the open Merge task from the first round and leaves it.
+3. Answer every comment on the card's pull request: `devops-link pr inbox --pr <prId>` lists the
+   threads still owed a reply; reply on each with `pr reply` and never resolve one. PR comments
+   never start a round by themselves - they wait for this task (team process, 9 Dec 2026).
+4. Move that same task to `Done`, then put the card back round the loop (team process, 3 and
+   9 Dec 2026):
+   - **Coding**: never a second one - comment the round on the existing Coding task.
+   - **Code Review**: reuse the reviewer's open one and keep its assignee. Comment the round with an
+     @-mention, then set the state `devops-link state-history <crTaskId>` reports as
+     `reviewHandBackState` - **In Progress** if they had started it, else Ready to Start. Only
+     when none is open, create one (Ready to Start) for whoever raised the send-back.
+   - **Test**: reuse an open one (comment); otherwise a new one, To Do. `task merge` finds the
+     open Merge task from the first round and leaves it.
+   - People may reopen an old send-back instead of raising a new one: only what was added after it
+     was last Done is this round.
 
 Every one of those is a *new* task, because the previous round's is `Done` and a finished task is
 never reopened. That is the point: the board shows how many times the card went round, and the

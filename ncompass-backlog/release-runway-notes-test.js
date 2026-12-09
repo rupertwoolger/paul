@@ -12,8 +12,11 @@ const fail = [];
 // each person's first item on this page - ids change daily, so never hard-code one
 const firstItemOf = who => (html.match(new RegExp('<li class="item[^"]*" data-who="' + who + '"[^>]*>\\s*<input class="tick" type="checkbox" id="([^"]+)"')) || [])[1];
 // the second viewer's item: anyone else's first item - nobody but David is in every day (Neil is off on Fridays)
-const OTHER_WHO = [...new Set([...html.matchAll(/<li class="item[^"]*" data-who="([^"]+)"/g)].map(m => m[1]))].find(w => w !== 'David');
-const DAVID_ITEM = firstItemOf('David'), NEIL_ITEM = OTHER_WHO && firstItemOf(OTHER_WHO);
+const WHOS = [...new Set([...html.matchAll(/<li class="item[^"]*" data-who="([^"]+)"/g)].map(m => m[1]))];
+// the first viewer is David when he has items; on a week he is off, anyone with an item stands in for him
+const FIRST_WHO = WHOS.includes('David') ? 'David' : WHOS[0];
+const OTHER_WHO = WHOS.find(w => w !== FIRST_WHO);
+const DAVID_ITEM = FIRST_WHO && firstItemOf(FIRST_WHO), NEIL_ITEM = OTHER_WHO && firstItemOf(OTHER_WHO);
 if (!DAVID_ITEM || !NEIL_ITEM) { console.error('NOTES FAILED: no item for David, or for anyone else, on this page'); process.exit(1); }
 
 const run = new Function('html', 'fail', domSrc + '; return { root, document, byId };');

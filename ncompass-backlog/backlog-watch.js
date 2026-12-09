@@ -6,7 +6,9 @@
 //
 // Every poll (2 min in working hours, 10 min otherwise) it reads the three cheap signals:
 //   - the bot's inbox (devops-link inbox): task ids
-//   - the PR comment inbox since backlog.json lastPrInboxAt: thread ids
+//   - (no longer) the PR comment inbox: since 9 Dec 2026 review comments wait for the reviewer's
+//     "Coding - Review Comments" task, which arrives through the inbox above. Instead, once a night
+//     after 01:00, pr-nudge.js replies to unanswered threads asking whether that task was forgotten.
 //   - the saved query: untagged cards (no cocoder-* tag) and ready cards
 // and compares them with the ACKNOWLEDGED snapshot in backlog-watch-ack.json. Anything new
 // (an id not in the snapshot) -> prints one JSON line and exits 0. Removals never wake it.
@@ -148,7 +150,8 @@ function snapshot(inbox, prinbox, query) {
 function poll() {
   const b = R('backlog.json');
   const inbox = devops('inbox');
-  const prinbox = devops(`pr inbox --since ${b.lastPrInboxAt}`);
+  // PR comments no longer wake the session (team process, 9 Dec 2026) - see the header.
+  const prinbox = { items: [] };
   const cfg = R('config.json');
   const query = devops(`query --id ${cfg.savedQueryId} --fields "Custom.CodingVersion"`);
   return snapshot(inbox, prinbox, query);
@@ -157,6 +160,20 @@ function diff(cur, ack) {
   const n = {}; let any = false;
   for (const k of Object.keys(cur)) { const known = new Set((ack[k] || []).map(String)); const add = cur[k].filter(x => !known.has(String(x))); if (add.length) { n[k] = add; any = true; } }
   return any ? n : null;
+}
+// Once a night between 01:00 and 06:00: pr-nudge.js, synchronously, never waking the session.
+const NUDGE_STATE = path.join(H, 'pr-nudge-state.json');
+function nudgeDue(d = new Date()) {
+  if (d.getHours() < 1 || d.getHours() >= 6) return false;
+  const today = d.toISOString().slice(0, 10);
+  try { return JSON.parse(fs.readFileSync(NUDGE_STATE, 'utf8')).lastRunDate !== today; } catch { return true; }
+}
+function runNudge() {
+  fs.writeFileSync(NUDGE_STATE, JSON.stringify({ lastRunDate: new Date().toISOString().slice(0, 10), at: new Date().toISOString() }));
+  try {
+    const out = cp.execFileSync(process.execPath, [path.join(H, 'pr-nudge.js')], { encoding: 'utf8', timeout: 15 * 60e3, stdio: ['ignore', 'pipe', 'ignore'] });
+    log(`pr-nudge: ${out.trim()}`);
+  } catch (e) { log(`pr-nudge failed: ${String(e.message || e).slice(0, 200)}`); }
 }
 function working(d = new Date()) { const day = d.getDay(), h = d.getHours(); return day >= 1 && day <= 5 && h >= 7 && h < 18; }
 
@@ -200,6 +217,7 @@ function working(d = new Date()) { const day = d.getDay(), h = d.getHours(); ret
         if (n) { log(`wake: ${JSON.stringify(n)}`); console.log(JSON.stringify({ reason: 'new', new: n, at: new Date().toISOString() })); cleanup(); process.exit(0); }
         if (args.has('--once')) { console.log(JSON.stringify({ reason: 'no-change', cur })); cleanup(); process.exit(3); }
       } catch (e) { fails++; log(`poll failed (${fails}): ${String(e.message || e).slice(0, 200)}`); if (fails >= 10) { console.log(JSON.stringify({ reason: 'poll-failing', error: String(e.message || e).slice(0, 300) })); cleanup(); process.exit(1); } }
+      try { if (nudgeDue()) runNudge(); } catch (e) { log(`pr-nudge failed: ${String(e.message || e).slice(0, 200)}`); }
       // Card 25134: the activated-Test-task build route, when switched on (off by default). It never stops the watcher.
       try {
         // Not awaited: the route runs beside the poll loop, and wakes the session from its callback.

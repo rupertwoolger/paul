@@ -50,6 +50,34 @@ support-api.js is the only builder and forces `IncludeOnJobReport: false`; a tes
 **It never codes.** No git, no DevOps, no file writes outside its own scratch folder, no shell beyond the support
 CLI. A question that needs a fix gets a reply saying so and suggesting a card; a person raises it.
 
+## When she cannot answer (Rupert, 8 Dec 2026)
+
+A job a **person** sent Paula (assigned to her, at the review status, or a queue job sent back to her - a recheck) is
+never left silent. Before this, a recheck whose look ran over the job cap posted nothing and stayed on her queue for
+good (SJ 267390).
+
+- **Can't answer today** - the day's budget ran out before the deeper look, or the run failed twice (`decideAfterRun`
+  action `today`): a hidden "couldn't finish today, I'll look again tomorrow" note, no reassign, and the job is skipped
+  until UK midnight (`state/not-today.json`). On at most `notTodayMaxDays` days (default 2), then it is handed back.
+- **Can't answer at all** - over the job cap with nothing usable, an escalation that asks to escalate again, a reply
+  that disclosed twice: the fixed "too involved for me ... handing it back to you" reply, and the job goes back to the
+  sender (assigned mode via `resolveRecipient`, a recheck to its sender).
+- The daily-limit hold note ("busy today") now covers rechecks too.
+- Queue jobs nobody sent her are unchanged: a look with no usable answer posts nothing.
+
+**Closed-job write-up checks (Sam, 8 Dec 2026, SJ 265972 and 267580):** a job is reopened for a write-up only when no
+KB page covers it at all. The check opens the likeliest page (kb_page) before calling it not covered, judges the
+write-up from every entry in the job, and never reopens when the KB is partly covered (the page owner updates it)
+or the process is being changed. closing.js enforces the KB rule in code as well.
+
+**KB gaps go to Support Inbox (Rupert, 8 Dec 2026).** When the page only partly covers a closed job and Paula thinks
+the page should cover the rest (her KB-GAP line, not "none"), the job is assigned to Support Inbox
+(`closingLoop.kbGapAskTo`) at Support: Action Required (`kbGapQuestionStatus`) with a hidden question: 1 update the
+page, 2 leave it, 3 something else. They answer in an entry and assign the job back to Paula. The watcher reads that
+answer with no model run (`core.kbGapChoice`): 1 or 3 files a KB request in state/kb-requests (`kind` update-page or
+support-note, with the page and gap), 2 files nothing, and every answer closes the job again at its old status, back
+with the engineer who closed it. A job sent back with no answer is asked again.
+
 ## Who gets the reply
 
 - Default: whoever **assigned the job to Copilot Support** (`SetBySalespersonCode` on the API's status history row

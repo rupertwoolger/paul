@@ -132,6 +132,8 @@ test('digest: quoted reply trail, sign-off block and disclaimer are trimmed', ()
   assert.strictEqual(c.trimEmailNoise('Answer.\nOn Mon, 3 Nov 2026 at 10:00, Sam wrote:\n> old stuff'), 'Answer.');
   assert.strictEqual(c.trimEmailNoise('Hi\nnew bit\n-----Original Message-----\nFrom: x'), 'Hi\nnew bit');
   assert.strictEqual(c.trimEmailNoise('Text\nFrom: Bob\nSent: Monday\nTo: Sam\nold'), 'Text');
+  // An entry that is itself a forwarded email/voicemail keeps its body (SJ 267537 read as empty, 3 Dec 2026)
+  assert.strictEqual(c.trimEmailNoise('From: +44 1609 <noreply@v.com>\nSent: 03 December 2026 11:28\nTo: Support\nSubject: Shared Voicemail\n\nSpecial offers will not come off.\nFrom: Bob\nSent: Monday\nold'), 'Special offers will not come off.');
 });
 test('digest: very long entries are capped', () => {
   assert.ok(c.trimEmailNoise('word '.repeat(2000), 500).length < 520);
@@ -174,7 +176,7 @@ test('decide: a reply is posted', () => {
 });
 test('decide: Sonnet escalates only when the day still covers the escalation cap', () => {
   assert.strictEqual(c.decideAfterRun({ ...base, parsed: P('RESULT: ESCALATE deep trace needed') }).action, 'escalate');
-  assert.strictEqual(c.decideAfterRun({ ...base, remainingToday: 199999, parsed: P('RESULT: ESCALATE x') }).action, 'post-needs-developer');
+  assert.strictEqual(c.decideAfterRun({ ...base, remainingToday: 199999, parsed: P('RESULT: ESCALATE x') }).action, 'today');
 });
 test('decide: an escalated run cannot escalate again', () => {
   assert.strictEqual(c.decideAfterRun({ ...base, isEscalation: true, maxTokens: 200000, parsed: P('RESULT: ESCALATE x') }).action, 'post-needs-developer');
@@ -186,9 +188,28 @@ test('decide: an escalated run cannot escalate again', () => {
 test('decide: over the token cap with no usable answer -> needs-a-developer', () => {
   assert.strictEqual(c.decideAfterRun({ ...base, tokens: 80001, parsed: P('RESULT: REPLIED') }).action, 'post-needs-developer');
 });
-test('decide: a failed run is retried once, then needs-a-developer', () => {
+test('decide: a failed run is retried once, then put off until tomorrow', () => {
   assert.strictEqual(c.decideAfterRun({ ...base, failed: true, parsed: { outcome: 'none' } }).action, 'retry');
-  assert.strictEqual(c.decideAfterRun({ ...base, attempt: 2, parsed: P('no result line') }).action, 'post-needs-developer');
+  assert.strictEqual(c.decideAfterRun({ ...base, attempt: 2, parsed: P('no result line') }).action, 'today');
+});
+test('KB-gap answer: 1/update/yes, 2/leave/no, anything else is passed on, nothing written is none (8 Dec)', () => {
+  assert.strictEqual(c.kbGapChoice('1'), 'update');
+  assert.strictEqual(c.kbGapChoice('Option 1 - but keep it short'), 'update');
+  assert.strictEqual(c.kbGapChoice('Yes please'), 'update');
+  assert.strictEqual(c.kbGapChoice('2. I am rewriting that page'), 'leave');
+  assert.strictEqual(c.kbGapChoice('No need'), 'leave');
+  assert.strictEqual(c.kbGapChoice('Leave it'), 'leave');
+  assert.strictEqual(c.kbGapChoice('Put it on page 456 instead'), 'other');
+  assert.strictEqual(c.kbGapChoice('10 steps are wrong'), 'other');
+  assert.strictEqual(c.kbGapChoice('   '), 'none');
+});
+test('unanswered job a person sent: put off on at most 2 days, then handed back; too involved is handed back at once (8 Dec)', () => {
+  assert.strictEqual(c.unansweredPlan('today', 0), 'today');
+  assert.strictEqual(c.unansweredPlan('today', 1), 'today');
+  assert.strictEqual(c.unansweredPlan('today', 2), 'handback');
+  assert.strictEqual(c.unansweredPlan('post-needs-developer', 0), 'handback');
+  // over the job cap with nothing usable (SJ 267390) is 'too involved', never 'today'
+  assert.strictEqual(c.decideAfterRun({ ...base, tokens: 80001, parsed: P('RESULT: REPLIED') }).action, 'post-needs-developer');
 });
 test('parse: REPLY-TO and REPLY block are read; RESULT must be the last RESULT line', () => {
   const p = P('thinking...\nREPLY-TO: 102\nREPLY:\nLine one\nLine two\nRESULT: REPLIED');
@@ -308,7 +329,7 @@ test('queue: a queue review is not a round for the round limit', () => {
 // ---------------------------------------------------------------- quick sort pass (Rupert, 3 Dec 2026)
 test('sort: parses the verdict lines, ignoring case and stray markdown', () => {
   const s = c.parseSortResult('**SORT:** Route\nBUCKET: web-team\nCONFIDENCE: High\nWHY: Footer change on their website.');
-  assert.deepStrictEqual(s, { sort: 'route', bucket: 'web-team', confidence: 'high', why: 'Footer change on their website.' });
+  assert.deepStrictEqual(s, { sort: 'route', bucket: 'web-team', confidence: 'high', duplicateOf: null, why: 'Footer change on their website.' });
   assert.strictEqual(c.parseSortResult('no verdict here').sort, null);
 });
 test('sort: only a sure skip or a sure routing bucket avoids the full look', () => {
@@ -326,4 +347,20 @@ test('sort: new jobs go before the backlog sweep, each oldest first', () => {
   const jobs = [{ code: 1, startDateNum: 100 }, { code: 2, startDateNum: 205 }, { code: 3, startDateNum: 90 }, { code: 4, startDateNum: 201 }];
   assert.deepStrictEqual(c.queueOrder(jobs, 200).map(j => j.code), [4, 2, 3, 1]);
   assert.deepStrictEqual(c.queueOrder(jobs, null).map(j => j.code), [3, 1, 4, 2]);     // no go-live date: all oldest first
+});
+test('queue recheck: a job sent back to Paula after a queue review passes only while it is assigned to her', () => {
+  const cfg = { api: { copilotSupportSalespersonCode: 583 }, queue: { statusCodes: [-1], assignedToCodes: [582] } };
+  assert.strictEqual(c.queueEligible({ statusCode: 47, assignedToCode: 583, tags: [] }, cfg, { recheck: true }).ok, true);   // any status, Paula's
+  assert.strictEqual(c.queueEligible({ statusCode: 47, assignedToCode: 582, tags: [] }, cfg, { recheck: true }).ok, false);  // taken back meanwhile
+  assert.strictEqual(c.queueEligible({ statusCode: -1, assignedToCode: 583, tags: [] }, cfg).ok, false);                      // no recheck: Paula's own job
+});
+
+test('sort: a sure duplicate (with the other job named) or a sure "already sorted" becomes a tidy-up', () => {
+  const cfg = { queue: { minConfidenceForUpdate: 'medium' } };
+  const d = (txt) => c.decideAfterSort(c.parseSortResult(txt), cfg);
+  const dup = d("SORT: duplicate\nDUPLICATE-OF: SJ 267300\nCONFIDENCE: high\nWHY: Charlie's own reply.");
+  assert.deepStrictEqual([dup.action, dup.kind, dup.duplicateOf], ['tidy', 'duplicate', '267300']);
+  assert.strictEqual(d('SORT: duplicate\nDUPLICATE-OF: -\nCONFIDENCE: high').action, 'full');   // no job named: look properly
+  assert.strictEqual(d('SORT: sorted\nCONFIDENCE: medium').kind, 'sorted');
+  assert.strictEqual(d('SORT: sorted\nCONFIDENCE: low').action, 'full');
 });

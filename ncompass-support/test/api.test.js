@@ -164,9 +164,17 @@ test('queue: a bucket can send a job elsewhere when it is already with a given p
   assert.ok(r.ok, JSON.stringify(r));
   const w = writes().filter(x => x.entry && x.entry.ServiceJobCode === 63);
   assert.strictEqual(w[0].entry.AssignToSalespersonCode, 100000580);
-  assert.strictEqual(w[0].entry.CategoryCode, 12);
+  assert.strictEqual(w[0].entry.CategoryCode, -999);                 // the entry's own work category is never touched
   const tag = writes().filter(x => x.method === 'Post_RecordTags' && Number(x.recordCode) === 63).pop();
   assert.ok(tag, 'tag write'); assert.strictEqual(tag.recordType, 'ServiceJob'); assert.deepStrictEqual(tag.add.map(Number), [44]);
+});
+test('queue recheck: a job sent back to Paula never stays with her - no bucket assignee means back to the sender', async () => {
+  writeJob(64, { CurrentStatusCode: 47, CurrentlyAssignedToSalespersonCode: COP });
+  const r = await api.postQueueReply(qcfg(), 64, 'looked again', { recheck: true, roundKey: '64:A:H9', sender: 104, statusCode: 127, assignToCode: null, bucket: 'deeper-code', confidence: 'medium' });
+  assert.ok(r.ok, JSON.stringify(r));
+  const w = writes().filter(x => x.entry && x.entry.ServiceJobCode === 64);
+  assert.strictEqual(w[0].entry.AssignToSalespersonCode, 104);
+  assert.strictEqual(r.key, '64:A:H9');
 });
 test('makeEntry: no option can make an entry show on the job report', () => {
   const e1 = api.makeEntry({ copilotSupportSalespersonCode: COP }, 1, 'x', { statusCode: 5, assignTo: 6, popup: true, IncludeOnJobReport: true });

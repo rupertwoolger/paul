@@ -105,3 +105,5 @@ repo listing under the PAT omits NCompassTestQueue), so the PR is Rupert's to ra
 his branch was refused by the classifier as a merge without review - PR 3695 is the review, leave it to him.
 
 **Switch-over to releases/1122 DONE 2026-12-01 14:45 (11.21 released at 14:40):** done by the release runbook (release-runbook.js), not by hand - backlog.json runSchemaBranch, ~/.devops-link/config.json and the C:\Work\nc-schema worktree. The briefs no longer hard-code the branch; they read runSchemaBranch. 153 PRs retargeted 1121 -> 1122.
+
+**Switch-over to releases/1123 DONE 2026-12-09 09:19 (11.22 released 8 Dec 15:2x, WebUpdate build 6972):** release runbook again; the forward merge 1122->1123 (d7ec765cfa) waited for Rupert's OK in chat. 167 PRs retargeted to releases/1123.

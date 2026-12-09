@@ -23,6 +23,7 @@ const API = {
     assignedTo: 'AssignedToSalespersonCode', // NEW Long?
     loadStatusHistory: 'LoadStatusHistory',  // NEW Boolean?
     statusCode: 'StatusCode',                // NEW Long? (current RepairJobStatus code)
+    statusCodes: 'StatusCodes',              // card 25335 Long() - several statuses in one call
     tagCodes: 'TagCodes',                    // card 25335 Long() - ignored by a server without it
     tagFilterMode: 'TagFilterMode',          // card 25335 Long? - NCTagFilterMode: 0 all, 1 at least one, 3 none
     loadTags: 'LoadTags',                    // card 25335 Boolean? - ignored by a server without it
@@ -31,11 +32,12 @@ const API = {
     code: 'Code', number: 'ServiceJobNo', fault: 'FaultDesc', description: 'Description',
     statusCode: 'CurrentStatusCode', statusDescription: 'CurrentStatusDescription',
     assignedToCode: 'CurrentlyAssignedToSalespersonCode', assignedToName: 'CurrentlyAssignedToSalespersonDescription',
-    customer: 'Customer', customerName: 'NameField', make: 'Make', model: 'Model', product: 'ProductDesc',
+    customer: 'Customer', invoiceTo: 'InvoiceTo', customerName: 'NameField', customerCompany: 'Address1', customerAccount: 'CustomerAccountNumber', make: 'Make', model: 'Model', product: 'ProductDesc',
     entries: 'ServiceJobEntries',
     history: 'StatusHistory',                // NEW list of NMServiceJobStatusHistory, oldest first
     tags: 'Tags',                            // card 25335 list of NMRecordTag; absent until that API is deployed
     startDateNum: 'StartDateNum', startTimeNum: 'StartTimeNum',
+    priorityCode: 'CurrentRepairPriorityCode', categoryCode: 'CurrentRepairJobCategory',
   },
   tag: { code: 'TagCode', description: 'Description' }, // NMRecordTag (card 25335)
   entry: { code: 'Code', authorCode: 'EngineerCode', authorName: 'EngineerDescription', text: 'EntryText', dateNum: 'EntryDateNum', timeNum: 'EntryTimeNum' },
@@ -169,13 +171,15 @@ const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v)
 const arr = (v) => (v == null ? [] : (Array.isArray(v) ? v : [v]).filter(x => x != null));
 function normaliseJob(raw) {
   const J = API.job, E = API.entry, H = API.history;
-  const cust = raw[J.customer];
+  // Get_ServiceJobs sends the customer as InvoiceTo (no Customer member), so Paula saw no customer on any job until 3 Dec 2026.
+  const cust = raw[J.customer] || raw[J.invoiceTo];
   return {
     code: num(raw[J.code]), number: raw[J.number] || '', fault: raw[J.fault] || '', description: raw[J.description] || '',
-    customerName: cust && typeof cust === 'object' ? cust[J.customerName] || '' : '',
+    customerName: cust && typeof cust === 'object' ? [String(cust[J.customerName] || '').replace(/\s+/g, ' ').trim(), cust[J.customerCompany], cust[J.customerAccount] ? '(' + cust[J.customerAccount] + ')' : ''].filter(Boolean).join(', ').replace(', (', ' (') : '',
     product: [raw[J.make], raw[J.model], raw[J.product]].filter(Boolean).join(' '),
     statusCode: num(raw[J.statusCode]), statusDescription: raw[J.statusDescription] || '',
     startDateNum: num(raw[J.startDateNum]), startTimeNum: num(raw[J.startTimeNum]),
+    priorityCode: num(raw[J.priorityCode]), categoryCode: num(raw[J.categoryCode]),
     assignedToCode: num(raw[J.assignedToCode]), assignedToName: raw[J.assignedToName] || '',
     entries: arr(raw[J.entries]).map(e => ({ code: num(e[E.code]), authorCode: num(e[E.authorCode]), authorName: e[E.authorName] || '', text: e[E.text] || '', dateNum: num(e[E.dateNum]), timeNum: num(e[E.timeNum]) })),
     tags: raw[J.tags] == null ? null : arr(raw[J.tags]).map(t => ({ code: num(t[API.tag.code]), description: t[API.tag.description] || '' })),
@@ -190,6 +194,7 @@ async function getServiceJobs(cfg, o) {
     ['LoadParent', false], ['LoadSubJobs', false], ['LoadEntries', !!o.loadEntries], ['LoadParts', false], ['IncludeHiddenEntries', !!o.loadEntries],
     ['LoadAttachments', false], ['LoadAllJobCodesForProduct', false],
     [P.assignedTo, o.assignedTo == null ? null : o.assignedTo], [P.loadStatusHistory, !!o.loadStatusHistory], [P.statusCode, o.statusCode == null ? null : o.statusCode],
+    [P.statusCodes, o.statusCodes && o.statusCodes.length ? { $array: 'long', items: o.statusCodes.map(Number) } : undefined],
     [P.tagCodes, o.tagCodes && o.tagCodes.length ? { $array: 'long', items: o.tagCodes.map(Number) } : undefined],
     [P.tagFilterMode, o.tagCodes && o.tagCodes.length && o.tagFilterMode != null ? Number(o.tagFilterMode) : undefined], [P.loadTags, o.loadTags ? true : undefined]]);
   failIf(r, API.method.jobs);
@@ -215,9 +220,16 @@ async function listJobs(cfg) {
   if (core.reviewModeOn(api)) {
     (await getServiceJobs(cfg, { statusCode: api.reviewStatusCode, includeCompleted: false, loadEntries: false, loadStatusHistory: true })).forEach(j => byCode.set(j.code, j));
   }
+  const replied = readJson(statePath('replied.json'), {});
   return [...byCode.values()].map(j => {
     const m = core.selectMode(j, api);
-    return { code: j.code, number: j.number, mode: m && m.mode, statusCode: j.statusCode, assignedToCode: j.assignedToCode, roundKey: m ? core.roundKey(j, api, m) : null };
+    const base = { code: j.code, number: j.number, mode: m && m.mode, statusCode: j.statusCode, assignedToCode: j.assignedToCode, roundKey: m ? core.roundKey(j, api, m) : null };
+    // Reviewed from the queue before and now sent to Paula: the queue process again, not an assigned-mode reply.
+    if (m && m.mode === 'assigned' && replied[core.queueRoundKey(j)]) {
+      const row = core.assignmentRow(j, api.copilotSupportSalespersonCode);
+      return { ...base, mode: 'queue', recheck: true, sender: row ? row.setByCode : null };
+    }
+    return base;
   }).filter(j => j.mode);
 }
 let peopleCache;
@@ -317,12 +329,13 @@ async function fetchAttachment(cfg, code, name) {
 function makeEntry(api, jobCode, text, o = {}) {
   return {
     ServiceJobCode: Number(jobCode), EngineerCode: Number(api.copilotSupportSalespersonCode ?? -999), DateNum: -999, TimeNum: -999,
-    CategoryCode: o.categoryCode != null ? Number(o.categoryCode) : -999, RateCode: -999, HourlyRateExVAT: 0, Description: String(text).replace(/\r?\n/g, '\r\n').trim(),
+    CategoryCode: -999, RateCode: -999, HourlyRateExVAT: 0, Description: String(text).replace(/\r?\n/g, '\r\n').trim(),
     TimeSpent: 0, ChargeIncVAT: 0, ChargeVATRateCode: -999, ChargeVATPortion: 0, ChargeExVAT: 0, HasCharge: false, CostExVAT: 0,
     [API.entryParam.newStatus]: o.statusCode != null ? Number(o.statusCode) : -999,
     IncludeOnJobReport: false, ShowAsPopup: !!o.popup, MarkJobRequiresAttention: false,
     [API.entryParam.assignTo]: o.assignTo != null ? Number(o.assignTo) : -999,
     ...(api.entryPriorityParam && o.priorityCode != null ? { [api.entryPriorityParam]: Number(o.priorityCode) } : {}), // card 25410
+    ...(api.entryJobCategoryParam && o.categoryCode != null ? { [api.entryJobCategoryParam]: Number(o.categoryCode) } : {}), // card 25410: the job's category
   };
 }
 
@@ -385,7 +398,7 @@ async function listQueueJobs(cfg) {
     for (const j of js) { if (Array.isArray(j.tags)) tagsSeen = true; byCode.set(j.code, j); }
   }
   const newSince = q.newSince ? core.isoToDateNum(q.newSince) : null;
-  const jobs = core.queueOrder([...byCode.values()].filter(j => core.queueEligible(j, cfg).ok), newSince)
+  const jobs = core.queueOrder([...byCode.values()].filter(j => core.queueEligible(j, cfg).ok), newSince, core.preferredAssignees(cfg, core.ukDate()))
     .map(j => ({ code: j.code, number: j.number, mode: 'queue', statusCode: j.statusCode, assignedToCode: j.assignedToCode, startDateNum: j.startDateNum, isNew: !!(newSince && j.startDateNum >= newSince), roundKey: core.queueRoundKey(j) }));
   return { jobs, tagsAvailable: byCode.size ? tagsSeen : null };
 }
@@ -395,13 +408,15 @@ async function postQueueReply(cfg, code, text, o = {}) {
   const api = cfg.api;
   if (!text || !String(text).trim()) throw new Error('reply text is empty');
   const job = await fetchJob(cfg, code);
-  const el = core.queueEligible(job, cfg);
+  const el = core.queueEligible(job, cfg, { recheck: !!o.recheck });
   if (!el.ok) return { ok: false, error: 'job is no longer a queue job (' + el.why + ') - nothing posted' };
-  const key = core.queueRoundKey(job);
+  const key = (o.recheck || o.secondLook) && o.roundKey ? o.roundKey : core.queueRoundKey(job); // a second look posts under its own key (<code>:Q2)
   if (alreadyReplied(key)) return { ok: false, error: 'already reviewed from the queue (' + key + ') - nothing posted', key };
   const statusCode = o.statusCode != null && Number(o.statusCode) !== Number(job.statusCode) ? Number(o.statusCode) : null;
   // A bucket can send a job elsewhere when it is already with a given person (e.g. experienced: Team 2 -> Escalated Support).
-  const assignWanted = o.ifAssignedTo && o.ifAssignedTo[String(job.assignedToCode)] != null ? Number(o.ifAssignedTo[String(job.assignedToCode)]) : o.assignToCode;
+  let assignWanted = o.ifAssignedTo && o.ifAssignedTo[String(job.assignedToCode)] != null ? Number(o.ifAssignedTo[String(job.assignedToCode)]) : o.assignToCode;
+  // A recheck must never leave the job with Paula: no bucket assignee means back to whoever sent it (else the fallback team).
+  if (o.recheck && assignWanted == null) assignWanted = o.sender != null && Number(o.sender) !== Number(api.copilotSupportSalespersonCode) ? Number(o.sender) : ((cfg.queue || {}).recheckFallbackAssignTo ?? null);
   const assignTo = assignWanted != null && Number(assignWanted) !== Number(job.assignedToCode) ? Number(assignWanted) : null;
   const r = await authed(cfg, API.method.postEntry, [['Entry', makeEntry(api, job.code, text, { statusCode, assignTo, categoryCode: o.categoryCode, priorityCode: o.priorityCode })]]);
   if (Number(r.ReturnCode) !== 0) {
@@ -437,6 +452,9 @@ function recordQueueSkip(job, info) {
   writeJson(statePath('replied.json'), replied);
   return { ok: true, key };
 }
+
+// One hand-made entry (always hidden - built by makeEntry). For one-off corrections Rupert asks for.
+async function postEntryRaw(cfg, entry) { const r = await authed(cfg, API.method.postEntry, [['Entry', entry]]); return { ok: Number(r.ReturnCode) === 0, savedRecordCode: num(r.SavedRecordCode), error: r.ErrorMessage || null }; }
 
 // Add/remove tags on one record (card 25335). Never throws: a tag failure must not undo or block a posted reply.
 async function postRecordTags(cfg, recordType, code, add, remove) {
@@ -529,7 +547,7 @@ async function main() {
   // --number: a1 is the service job number people quote (as on a card); it is looked up to the record code first.
   const byNumber = args.includes('--number');
   let jobCode = null;
-  if (['get', 'attachments', 'attachment'].includes(cmd)) {
+  if (['get', 'attachments', 'attachment', 'reply'].includes(cmd)) {
     if (byNumber) { if (!a1) throw new Error(cmd + ' --number needs a service job number'); jobCode = await jobCodeForNumber(cfg, a1); }
     else if (/^\d+$/.test(String(a1 || ''))) jobCode = Number(a1);
     else throw new Error(cmd + ' needs a numeric job code, or --number <service job number>');
@@ -584,7 +602,7 @@ async function main() {
   }
 }
 
-module.exports = { API, loadConfig, listJobs, listQueueJobs, postQueueReply, postRecordTags, recordQueueSkip, makeEntry, fetchJob, digest, activePeople, fetchAttachment, postReply, postNote, alreadyReplied, normaliseJob, kbSearch, kbPage, formatKbHits, kbLink, sqlCheck, getServiceJobs, readJson, writeJson, appendLine, STATE, HERE };
+module.exports = { API, authed, postEntryRaw, listAttachmentNames, loadConfig, listJobs, listQueueJobs, postQueueReply, postRecordTags, recordQueueSkip, makeEntry, fetchJob, digest, activePeople, fetchAttachment, postReply, postNote, alreadyReplied, normaliseJob, kbSearch, kbPage, formatKbHits, kbLink, sqlCheck, getServiceJobs, readJson, writeJson, appendLine, STATE, HERE };
 
 if (require.main === module) {
   main().catch(e => { console.log('ERROR: ' + e.message); process.exitCode = 1; });

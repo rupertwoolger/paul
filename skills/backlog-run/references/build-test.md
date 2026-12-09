@@ -51,7 +51,7 @@ UI Automation hangs on the modal "NCompass AutoUpdate" prompt: click startup dia
 The NCompassDev backups have AUTO_CLOSE ON, so a restored copy flushes its plan cache whenever its last connection closes: `ALTER DATABASE ... SET AUTO_CLOSE OFF` before timing compiles or plan reuse (#24197, 17 Nov).
 
 ## Sync Tool notes
-- `MagentoAPILink.Common/SyncTools.vb` holds Windows-1252 bytes with no BOM: a script edit must read and write it as latin1, never UTF-8 (#22686).
+- `MagentoAPILink.Common/SyncTools.vb` has no BOM and is UTF-8 on releases/51.11.16 and later (and master), Windows-1252 up to 51.11.15: check the bytes on your branch (`iconv -f UTF-8 -t UTF-8`) and write it back in that same encoding (#22686).
 - Magento creates and updates are both `POST /V1/products`: in the test harness tell a create by the `type_id` in its body, not by the verb (`SyncRunHarness.ProductCreates`, #22686).
 - Magento OAuth signing is `MAGENTO_Methods.BuildOAuthSignatureBaseString` (SyncTools.vb): .NET Framework's `Uri.Query` already escapes `[`/`]`, so unescape names and values before escaping, and Magento (Laminas) orders names with PHP strnatcmp, not byte order (#24944).
 - Magento stores each OAuth nonce per consumer and refuses a repeat ("nonce is already being used"): build it from a GUID, never the clock - UtcNow repeats within milliseconds (#24944).
@@ -65,3 +65,7 @@ The NCompassDev backups have AUTO_CLOSE ON, so a restored copy flushes its plan 
 - Running `AutoFeed_Euronics.ProcessSpreadsheet` outside the app needs `modServiceProvider.ServiceProvider` set to return an `EuronicsDataReader`, or it fails with "Value cannot be null. Parameter name: provider" (#20789).
 
 - **In-process harness: settings are cached (25286 pre-review, 2 Dec 2026).** A setting written to ConfigSettingInstance does not read back in the same process - the database object caches settings, and waiting does not help. Read it back in a fresh process. Window constructors that call `InitializeMDIWindow` (`frmNC_CurrencyAdmin`, `frmExchangeRateServices`) run `MDIContainer.Show()`, i.e. a real NCompass launch with background polling - do not construct those in a pre-review harness.
+
+- **Hosting StockSales / NCompass.API in IIS Express (3 Dec 2026).** The committed StockSales `web.config` sets `SQLServer` (twice) to `SUPPORT-SVR2\NCOMPASS`, the Support server; card 1266's retest reached for it before its own override. Before the first call, set every `SQLServer` value in the hosted copy to `localhost\NCOMPASS` and the database to your own `...Test` one, and confirm the target. Never let a hosted build reach another server.
+
+- **In-process test of a desktop admin window (24721 pre-review, 3 Dec 2026).** Build its controls without the constructor (`GetUninitializedObject` + the Form constructor + `InitializeComponent`) and call modAdmin's `AdminLoadTxtADO`/`AdminEditMode`/`AdminSaveTxtADO` by reflection. Never call the window's `Valid()`: its lists are filled only by the constructor, so it raises a message box. Run such harnesses through `run-on-hidden-desktop.ps1` (test/24721) with a kill timeout.

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 24a2ba6f-a0b9-4d07-87b0-4a26f897ffa2
-  modified: 2026-11-23T20:20:01.936Z
+  modified: 2026-12-06T21:16:27.226Z
 ---
 
 **What it is:** on 11 Nov 2026 Rupert asked for a copy of his NCompassDev database as NCompassTest, "ready for" automating 22452's (HR Analytics) testing.
@@ -29,3 +29,6 @@ Related: [[ncompass-build-test-infra]].
 **Agents restore from (24 Nov 2026, late): `...\Backup\NCompassTest_copyonly_20261124b.bak`** = 20261124 + every outbound integration disabled by data (Schedule Mode Yes so the desktop never polls; no ServerGui machine; 18 Off/Test/LIVE switches Off - Euronics Evolution was LIVE; 30 passwords + 31 hosts/URLs/users blanked; feed schedules, ScheduleTask, supplier EDI, card terminal, carriers blanked/off). Why: a 22683 smoke launch's sweep tried to submit Miele EDI. Script + README: `triage-tmp\testdb-1124\make-test-copy-safe.sql` / `README.md` - re-apply on every refresh. Not gated by data: startup licence check, version/crash reporting to Calculus. Briefs point at 20261124b.
 
 **Agents restore from (24 Nov 2026, latest): `NCompassTest_copyonly_20261124c.bak`** = 24b + WebUI e2e seed (workstation 9001 etc.); without it NCompass refuses operator 9001 ("This Workstation is not licensed"). Refresh recipe: restore, make-test-copy-safe.sql, then e2e/db/create-test-data.sql.
+- **The 24 Nov backup is behind releases/1122's schema.** For example, it lacks the web-account columns from steps 20261126-24760-01..03. A harness that runs StockSales or the library without starting NCompass first (NCompass start-up applies the steps) gets silent "success" with rows not saved. Start NCompass once on the restore, or apply the branch's steps, before trusting a pass (24179, 6 Dec 2026). Refresh the backup when convenient.
+
+**Writing an NCompass `SQL:` location for this instance (4 Dec 2026, 25503):** use `SQL:localhost\NCOMPASS.<db>` (or the machine name). The location parser splits on `.`, so `SQL:.\NCOMPASS.<db>` (and any server name containing a dot, e.g. an FQDN) does not parse - in NCompass, Workstation Configuration and NCompass Setup alike.
