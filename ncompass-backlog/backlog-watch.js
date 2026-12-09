@@ -142,7 +142,9 @@ function fromQuery(q) {
 function snapshot(inbox, prinbox, query) {
   const q = fromQuery(query);
   return {
-    inbox: (inbox.items || []).map(x => x.taskId),
+    // Keyed on the change, not the task (9 Dec 2026): a task handed back to the bot a second time - a reopened
+    // send-back, a Queries task answered again - must wake the session, not wait for the heartbeat.
+    inbox: (inbox.items || []).map(x => `${x.taskId}@${x.changedDate}`),
     prinbox: (prinbox.items || []).map(x => `${x.pullRequestId}#${x.threadId}`),
     untagged: q.untagged, ready: q.ready,
   };

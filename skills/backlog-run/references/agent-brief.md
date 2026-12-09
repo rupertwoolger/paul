@@ -180,7 +180,8 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
 - Work on the PR's own `branch`. Action each thread: a change request is work; a question is answered in
   the reply only. One build and one hand-back per PR, not per thread.
 - **Reply on every thread**: `devops-link pr reply <prId> --thread <threadId> --file <md>` - what changed
-  and where, the answer, or why not. **Never resolve a thread**, never leave one unanswered.
+  and where, the answer, or why not. **Never resolve a thread**, never leave one unanswered. No @-mention in
+  these replies (Rupert, 9 Dec 2026): the reviewer is @-mentioned once, on the Code Review task at hand-back.
 - Hand back to whoever opened the oldest claimed thread (10.2 step 3). A PR linking no card gets no task:
   the replies are the whole hand-back. A comment you cannot action still gets a reply saying why.
 
@@ -208,9 +209,11 @@ One card, one base branch, one PR, decided by the card's **Coding Version** (`ca
     - New and changed SQL inserts and updates use `SqlFields` + `myDb.Insert`/`InsertWithCode`/`Update`, never `New SqlParameter`.
     - No new file in the NCompassLib root: use the folder that fits, or a new business-area folder. No `Namespace` block.
     - No `'''` above a `Partial Class`.
-  - Angular templates: no spaces just inside interpolation braces - `{{value | pipe}}`, not `{{ value | pipe }}` (Neil, #25482; approved by Rupert 9 Dec 2026). Apply to lines you write; do not sweep existing ones.
     The precheck flags `SqlParameter`, root files, partial-class XML comments and `ZQA_StockLocation_CurrentLocationCodes` not filtered to one item. On an older branch, a hit on
     lines the branch already had is mentioned, not swept.
+  - Angular templates: no spaces just inside interpolation braces - `{{value | pipe}}`, not `{{ value | pipe }}` (Neil, #25482; approved by Rupert 9 Dec 2026). Apply to lines you write; do not sweep existing ones.
+  - **WebUI pages must work on a phone** (360px, touch only) - follow the phone rules in copilot-instructions' WebUI presentation conventions (own scroll container with `scrollShadows`, sticky first column only when the table has a row header, edge to edge at 599px, wrapping text, no hover-only information or `matTooltip`, 40px tap targets). Neil failed WebUI cards on this repeatedly (#25482; approved by Rupert 9 Dec 2026).
+  - **Narrow-screen check before RULES-CHECK READY (every WebUI change):** run the changed pages at 360px and 412px with touch emulation (`hasTouch`, a mobile user agent); assert no horizontal page scroll (`document.documentElement.scrollWidth <= innerWidth`) and swipe each scrolling table to prove it moves. Attach phone-width screenshots of every changed screen to the Code Review task beside the desktop ones, and say in RULES-CHECK READY what you checked. A WebUI change with no phone-width screenshot is not ready.
   - T-SQL must parse on SQL Server 2012. Check a legacy `.vb` file's encoding before editing; edit in place.
 - **Style rules from reviewers need Rupert's confirmation.** When a review comment, PR thread or send-back
   asks for a new or changed coding-style rule (naming, prefixes, string building, types, data access,
@@ -426,6 +429,11 @@ Never overwrite text already there.
 In this order. Every exit, success or failure, ends with a truthful tag and nothing left
 `cocoder-in-progress`.
 
+0. **Re-read first** (Rupert, 9 Dec 2026): `devops-link card <id>`, `comments <id>`, `get <taskId>` + `comments <taskId>`
+   for the task you were handed, and `pr inbox --pr <prId>`. Anything added since you started is handled in this
+   round, or named in your hand-back comment as not done and why. Any comment or description that wants a reply
+   asks the person to **assign the task back to Copilot Coding** - never "or mark it Done".
+
 1. Work committed (bot identity, no trailer), notes drafted and stamped, `check-tests` passing.
 1b. **Rules check - before the first push of every round that changes code** (Rupert, 18 Nov 2026). Run
    `bash C:/Users/RupertWoolger/.claude/ncompass-backlog/rules-precheck.sh <worktree> origin/<target>` and fix
@@ -489,6 +497,13 @@ after any `--description-file`, also run `update <taskId> --field description --
 - Reviewer absent? Check `C:\Users\RupertWoolger\.claude\ncompass-backlog\release-runway-steering.json`
   (`people.scheduleExceptions`); if they are off, assign the previous round's reviewer and comment why.
 - Never create `compile-code` or `internal-release-notes` tasks.
+- **Spot check** (Rupert, 9 Dec 2026): the Code Review description opens with one - backlog-run SKILL.md 5a
+  *Spot check on the Code Review task* has the shape and rules. Few words, numbered steps, 3-6 checks, every
+  expected result seen on this build (never estimated), 1-3 files under "Code worth a look". Build the data
+  scripts with `node C:\Users\RupertWoolger\.claude\ncompass-backlog\spotcheck\make-spotcheck.js <card>
+  <setup-<card>.sql | -> <outDir>` and attach `spotcheck-<card>.sql` + `rollback-spotcheck.sql` to the task.
+  Write the description as Markdown (`update <crTaskId> --field description --file <md> --format markdown
+  --mode overwrite`): spot check, `---`, then the standing text the create wrote.
 - Then the Teams message to the reviewer (10.2 step 8).
 
 ### 10.2 Child tasks - fix round
@@ -513,7 +528,8 @@ after any `--description-file`, also run `update <taskId> --field description --
      (`assign <crTaskId> --to <its createdBy>`). A Failed Testing send-back from a tester keeps the default.
    - **The comment** @-mentions the reviewer with the markup in step 4, so they get an email. It says: the round;
      what changed, one line each; "replied on N PR threads"; head and PR link; read it, run it locally, nothing
-     was verified against a live database; the minutes line.
+     was verified against a live database; the minutes line. Then a **spot check for this round's change only**
+     (10.1), with regenerated `spotcheck-<card>.sql` / `rollback-spotcheck.sql` attached to the task.
 4. **Test**: a comment that hands a round to the tester must @mention them with real DevOps mention markup, so they get an email. A state change on a task they already hold sends none (Rupert, 12 Nov 2026).
    - Post it as HTML containing `<a href="#" data-vss-mention="version:2.0,<System.AssignedTo.id>">@<Name></a>`.
    - Read it back to confirm the markup survived.
@@ -551,12 +567,12 @@ after any `--description-file`, also run `update <taskId> --field description --
   or `cocoder-other-dev` (unsuitable), each as its own `tag` call, removing `cocoder-in-progress`.
 - Needs answers → comment the questions on the card and raise a `Queries - <title>` task in Ready to Start
   on the card's Assigned To, its description saying: questions are in a comment on the card, reply there,
-  then assign this task to Copilot Coding (or mark it Done). If a Queries task is already open, do not call
+  then assign this task back to Copilot Coding. If a Queries task is already open, do not call
   `task queries` (it reuses and reassigns it): `create --type Task --title "Queries - <topic> - <card title>" --parent <id>`.
 - Fresh build: push nothing; detach and delete your local branch. Fix round: leave pushed work as is.
 - `schemaSyncBlocked` on an explicit-version card: push the feature work, comment the sync JSON's `message`
   and `conflicts`, `task merge-schema <id> --state "Ready to Start" --description-file <f>` (asks the
-  developer to merge `origin/<schema>` into the branch, push, then mark Done or assign to Copilot Coding),
+  developer to merge `origin/<schema>` into the branch, push, then assign it back to Copilot Coding),
   tag `cocoder-questions`. Placeholder card: comment the conflicting files on the card instead.
 - A send-back or brief task you cannot act on (gate refusal, undecipherable): comment on the parent naming
   why, `devops-link state <taskId> --state "Ready to Start"`, then `devops-link assign <taskId> --to <its creator>`.

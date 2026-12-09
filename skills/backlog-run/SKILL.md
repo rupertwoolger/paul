@@ -440,7 +440,8 @@ arrived mid-drain is taken in the same pass. For each item, in order:
 | `test-script`, by title (`Expand Test Script - <card>`) | Arrives as `brief` (the inbox does not know the title yet). NCompass Test Tools raises it when a tester answers No to "Do these tests cover everything this card changes?" at Testing Finished; its description holds what the tester said was missed, the round and the build. Handle it as `test-script`: step 3f, *Expand Test Script*. |
 | `brief` (anything else, or no recognised kind) | **First, is it a send-back under another title?** People type these by hand ("Review changes - <card>", 25665 on 25482). If the parent has an open PR from this loop and the task's title or description reads as review feedback - look at the comments, change something on the PR, "review changes" - handle it as `fix-round` (review comments round included); say in `items\<id>.md` that it was read as one and why. A tester's question about the parent's Test Script typed by hand (a free title, as 21167's 23361, 23371 and 23372 were) is answered exactly as a `tester-question`. Otherwise the task description is the requirement and the parent, if any, is background. Where the brief needs code it takes the parent's base branch per *Base branch per card* (the schema branch for a placeholder card) and a `feature/<parentId>-<slug>` branch (`feature/<taskId>-<slug>` for a task with no parent, and the PR links the task - a Task has no Test Script field, so its notes are three writes, not four); where it does not - a KB check, an investigation - the outcome is a comment on the parent (on the task itself when there is no parent). |
 
-4. **Every exit is truthful.** Done → the task is `Done` and the hand-back (step 5a) is created
+4. **Every exit is truthful**, and every exit starts with step 5's re-read of the card, the task
+   and their comments. Done → the task is `Done` and the hand-back (step 5a) is created
    as usual; where nothing was coded, the outcome comment *is* the hand-back. A gate refusal -
    wrong repo, unsure route, blocked billing, missing release branch, a brief that cannot be
    deciphered - → comment on the parent naming the gate, `devops-link state <taskId> --state
@@ -517,7 +518,9 @@ PR's comments are part of the requirement:
    build and one hand-back per PR, not per thread.
 3. **Reply on every thread, always**, with `devops-link pr reply <prId> --thread <threadId> --file <f>`:
    what changed and where, the answer, or why not. **Never resolve a thread** - marking it addressed
-   is the reviewer's judgement.
+   is the reviewer's judgement. **No @-mention in these replies** (Rupert, 9 Dec 2026): the reviewer
+   is told once, by the @-mention in the Code Review hand-back comment (5a). Only the overnight
+   nudge tags the person, because no hand-back follows it.
 4. Build, test and push as steps 4-6, then hand back as 5a's fix-round block says: close the
    send-back, and put the **existing** Code Review task back for the reviewer.
 
@@ -608,6 +611,13 @@ A card waiting on other work is held in `holds.json` against the blocker's **id*
 for "until that card is merged"); `holds.js list` / `remove <card>`. `tick.ps1` prints:
 - `UNHELD <card> <blockers> <why>` - every blocker has cleared. Start the card (or put a `Resume - ` task in the
   inbox), then `node holds.js remove <card>`; the line repeats every tick until the hold is removed.
+- `MERGEGATE HOLD|BACK|WARN|RELEASE|UPDATE|NOTE|ERR ...` (merge-gate.js, every 30 min; Rupert, 9 Dec 2026) - cards
+  sharing a branch (same branch, or one card on several PRs) merge only when all have passed testing. The script
+  keeps a passed card's Merge task in To Do under an "Activate Merge when the branch's other cards have passed
+  testing - <card>" task (Copilot Coding, In Progress, tag `merge-hold`) and releases it itself. Nothing to do but
+  report HOLD/BACK/RELEASE in the Run Log; an ERR is a hold that needs a person. Never close a hold task by hand.
+- `QCLOSE <task> of <card>` (done-sweep.js) - a testers' questions task closed early: the Merge task is Ready to
+  Start or later and no question is waiting.
 - `ANSWERED <card> <closed question tasks | no question task>` - parked on `cocoder-questions` with no open
   Queries/Question/Spec Review/Sign-off task and no open `Resume - ` task: create a `Resume - <title>` task on it,
   assigned to Copilot Coding in Ready to Start, so it comes through the inbox.
@@ -1221,6 +1231,19 @@ the old screen, not its own code (18296 RCA, 21 Oct 2026). On top of the above, 
 
 ### 5. Hand back
 
+**Re-read before every hand-back** (Rupert, 9 Dec 2026): just before the notes, pushes and task
+moves below - and before any outcome comment on an inbox item - read the card again
+(`devops-link card <id>`: description, Acceptance Criteria, tags, child tasks), its comments and
+the task you were handed (`comments <id>`, `get <taskId>`), and the PR's threads
+(`pr inbox --pr <prId>`). Anything added since `items\<id>.md` recorded the start - a comment, an
+edited field, a new task - is handled in this round, or named in the hand-back comment as not yet
+done and why. Never hand back over something you have not read (25482's 11:19 comment was missed on
+8 Dec).
+
+**Ask for the work back, never for it to be closed.** Every hand-back comment or task description
+that wants a reply says "reply, then assign this task back to Copilot Coding" - never "or mark it
+Done". Closing a task is the person's call when they are finished, not an option offered to them.
+
 On subagent success (build passes, tests pass, work committed):
 - Notes via `devops-link apply`, with the four-write manifest step 4's subagent wrote (Coding
   Notes `append`, Internal Release Notes, Notes for Testing and Test Script `overwrite`); never
@@ -1401,6 +1424,8 @@ Mechanics (full detail in the `devops-work-item` skill's references/tasks.md):
   devops-link task test        <id> --state "To Do" --standing-description
   devops-link task merge       <id> --state "To Do" --standing-description [--schema-change]
   ```
+- **The Code Review description opens with a spot check** (Rupert, 9 Dec 2026): the few minutes'
+  run-through the developer would have done had they written it. *Spot check*, below.
 - **A parent with no Assigned To leaves the Code Review task unassigned.** Do not pick a reviewer:
   record it in `items\<id>.md` and say it in the step 7 report, so a person puts a name on it. A
   guessed reviewer is worse than a visible gap.
@@ -1470,6 +1495,49 @@ round's `Test - ...` assignee when it named one (`tasks[]` shows who), and the p
 than raising a second. The Code Review description carries this round's defects *and* the same
 standing instruction as a first delivery: read it, run it locally, nothing was verified against a
 live database.
+
+#### Spot check on the Code Review task (Rupert, 9 Dec 2026)
+
+A short run-through for the reviewer: "go here, look at this". **Few words, numbered steps, no
+paragraphs.** Shape (the 24432 example Rupert approved):
+
+```
+**Spot check - about <n> min**
+
+**Set up**
+1. Close NCompass. Run `spotcheck-<card>.sql` on NCompassSpotTest. It adds <records, by name>.
+2. Build `<branch>`, then start NCompass on NCompassSpotTest.
+
+**Check**
+1. _<Menu> > <Screen>_: <one action>.
+   - <what you should see>
+2. ...
+
+**Code worth a look**
+- `<file>`: <one line on why>
+
+**Finish**: close NCompass and run `rollback-spotcheck.sql`.
+```
+
+- **3 to 6 checks**: the change's main path and its riskiest edge, not the whole Test Script.
+  Real menu and control names from the designer files.
+- **Every "what you should see" is something seen on this build** - the automated run, a harness,
+  a screenshot. A time is a measured number. Not seen → leave it out; never estimate.
+- **Code worth a look**: 1 to 3 files, the heart of the change.
+- **Data**: `node C:\Users\RupertWoolger\.claude\ncompass-backlog\spotcheck\make-spotcheck.js <card>
+  <setup-<card>.sql | -> <outDir>` builds `spotcheck-<card>.sql` (save or roll back to the
+  NCompassSpotTest checkpoint, then the card's seed) and copies `rollback-spotcheck.sql`. The seed is
+  the Test task's `setup-<card>.sql` (its rules apply); it runs on the shared template's schema
+  *before* the card's build upgrades it. No data needed → `-`. Attach both files to the Code Review
+  task (`node C:\Users\RupertWoolger\.claude\ncompass-backlog\test-scripts\tools\attach.js <crTaskId> <files>`).
+- **Writing it**: the description is Markdown, so after the `task code-review` calls run
+  `update <crTaskId> --field description --file <desc.md> --format markdown --mode overwrite`, with
+  `desc.md` = the spot check, a `---` line, then the standing text the create wrote (read it with
+  `get <crTaskId>`).
+- **Fix round on a reused Code Review task**: the spot check covers this round's change only. It
+  goes in the hand-back comment, below the @-mention, with regenerated attachments.
+- **Shared template**: developers restore it as `NCompassSpotTest`. Its location is due from
+  Rupert; until then the files are still attached and the script says what is missing.
 
 ### 5b. The KB check - PBIs only
 
@@ -1566,7 +1634,7 @@ Assigned To, with the open questions in its Description (`devops-link task queri
 the find-or-create; create `To Do` then transition). Without it the blocked card never surfaces
 in anyone's task list. The description mechanics are in the `devops-work-item` skill's
 references/tasks.md; both the comment and the task description end by asking the reader to
-**assign the Queries task to Copilot Coding (or mark it Done)** once they have replied - the
+**assign the Queries task back to Copilot Coding** once they have replied - the
 hand-over is what puts the card in the inbox (step 2a). A parent with no assignee leaves the
 task unassigned (the CLI no longer falls back to the bot: a task assigned to the bot now means
 "act on this"). After the writes, record the card's `changedDate` as `lastSeenChangedDate` in
@@ -1585,8 +1653,8 @@ branch and the card's release branch; retag `--remove cocoder-in-progress --add
 cocoder-questions`; and create the task with `devops-link task merge-schema <id> --state "To
 Do" --description-file <pointer.md>` then `--state "Ready to Start"`. It is assigned to the
 card's Assigned To, else its Owner (the CLI does that itself), and the description asks them to
-merge `origin/<runSchemaBranch>` into the feature branch, push it, and **mark the task Done or
-assign it to Copilot Coding**. Record `schemaSyncBlocked` and the task id in `items\<id>.md`,
+merge `origin/<runSchemaBranch>` into the feature branch, push it, and **assign it back to
+Copilot Coding**. Record `schemaSyncBlocked` and the task id in `items\<id>.md`,
 write the card's `changedDate` as `lastSeenChangedDate`, and move on to the next card. Reset
 the worktree as step 6 does. The card comes back through the inbox (`merge-schema` reads as
 `build`) or through the 2b fallback when the task is Done; either way it resumes as a fresh

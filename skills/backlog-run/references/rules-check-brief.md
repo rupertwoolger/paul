@@ -37,8 +37,11 @@ A finding is a line the branch added that breaks a **written** rule. Each one mu
 what reviewers have had to ask for: `$"..."` interpolation instead of `&`/`+` concatenation (SQL included);
 `String.Empty`; a general helper put in a form instead of `modGlobal`; a window not made an MDI child
 (`InitializeMDIWindow(Me)`); `CleanString` on text in inline SQL; T-SQL that will not parse on SQL Server 2012;
-guard-`Return` chains instead of one If/ElseIf; `-999` written to the database; a new NCompassLib file missing
-from the `.vbproj`; `Try` in a method with `On Error`. Check every rule, not just these.
+a decision buried more than two blocks deep, or a result variable that is never built up, where the rule says
+return as soon as the answer is known (30 Nov; the older "If/ElseIf chain, not early returns" rule is gone - never
+cite it); `-999` written to the database; a new NCompassLib file missing from the `.vbproj`; `Try` in a method
+with `On Error`; a WebUI change with no phone-width (360/412px, touch) check and screenshots, or that breaks the
+phone rules in the WebUI presentation conventions (9 Dec, #25482). Check every rule, not just these.
 
 Not findings: personal taste, anything no written rule covers, design choices, test coverage, wording of notes.
 If a line looks wrong but no rule says so, put it under "Not rules - worth a look" (at most five), never in the

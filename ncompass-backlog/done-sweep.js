@@ -23,6 +23,11 @@ const args = process.argv.slice(2), has = f => args.includes(f), val = (f, d) =>
 // open questions task with no unanswered question (devops-link questions) now counts as closed: when the card is
 // otherwise ready, the sweep sets that task to Done first (rev-pinned, with a comment), then the card. One with a
 // question still waiting holds the card (DONE SKIP). If the waiting list cannot be read, no questions task is closed.
+// Early close (9 Dec 2026, Rupert): a card waiting to be merged no longer keeps its questions task open until the
+// merge. Once its Merge task has reached Ready to Start (or later) - testing has passed - with no Test or Failed
+// Testing task still open and no question waiting, the questions task is set Done ("QCLOSE"). A later question
+// reopens it (NCompass Test Tools moves a closed questions task back to In Progress). Every open questions task is
+// checked, whatever the window, because moving a child task does not change the card's own ChangedDate.
 const DRY = has("--dry-run"), TICK = has("--tick"), MAX = +val("--max", 40), GATE_MS = 6 * 3600e3;
 const P = DRY ? "DRY " : "";
 const pat = process.env.DEVOPS_LINK_PAT;
@@ -65,6 +70,49 @@ function waitingQuestionTasks() {
     const j = JSON.parse(r.stdout); const a = Array.isArray(j) ? j : (j.tasks || []);
     return new Set(a.filter(t => (t.questions || []).length).map(t => +t.taskId));
   } catch (e) { return null; }
+}
+
+const MERGE_TITLE = /^s*(d+s*[:-]s*)?Merge after testing/i;
+const TEST_TITLE = /^s*(d+s*[:-]s*)?Test(ing)?s*-/i;
+const FIX_TITLE = /^s*(Coding - Failed Testing|Fix - )/i;
+const MERGE_ON = new Set(["Ready to Start", "In Progress", "Done"]);
+async function earlyCloseQuestions(out, detail) {
+  detail.questionsEarly = [];
+  const q = await req("POST", `/${PROJ}/_apis/wit/wiql?api-version=7.1`, { query:
+    `select [System.Id] from WorkItems where [System.TeamProject] = '${PROJ}' and [System.WorkItemType] = 'Task' and [System.Tags] contains 'paul-questions' and [System.State] not in ('Done','Removed')` });
+  const ids = q.workItems.map(w => w.id); if (!ids.length) return;
+  const tasks = (await req("POST", `/_apis/wit/workitemsbatch?api-version=7.1`, { ids, $expand: "Relations", errorPolicy: "Omit" })).value.filter(Boolean).filter(t => isQuestionsTask(t.fields));
+  if (!tasks.length) return;
+  const waiting = waitingQuestionTasks();
+  if (waiting === null) { out("QCLOSE SKIP - the unanswered-question list could not be read"); return; }
+  for (const t of tasks) {
+    const parentRel = (t.relations || []).find(r => r.rel === "System.LinkTypes.Hierarchy-Reverse");
+    if (!parentRel) continue;
+    const parentId = +String(parentRel.url).split("/").pop();
+    try {
+      const parent = await req("GET", `/_apis/wit/workitems/${parentId}?$expand=Relations&api-version=7.1`);
+      const sibIds = (parent.relations || []).filter(r => r.rel === "System.LinkTypes.Hierarchy-Forward").map(r => +String(r.url).split("/").pop()).filter(i => i !== t.id);
+      const sibs = sibIds.length ? (await req("POST", `/_apis/wit/workitemsbatch?api-version=7.1`, { ids: sibIds, fields: ["System.Id", "System.State", "System.Title", "System.WorkItemType"], errorPolicy: "Omit" })).value.filter(Boolean).map(k => k.fields) : [];
+      const open = k => !isClosed(k);
+      const merge = sibs.filter(k => MERGE_TITLE.test(k["System.Title"] || ""));
+      const why = !merge.some(k => MERGE_ON.has(k["System.State"])) ? "Merge task not yet Ready to Start"
+        : sibs.some(k => open(k) && TEST_TITLE.test(k["System.Title"] || "")) ? "a Test task is still open"
+        : sibs.some(k => open(k) && FIX_TITLE.test(k["System.Title"] || "")) ? "a Failed Testing task is open"
+        : waiting.has(t.id) ? "a question is waiting for an answer" : null;
+      if (why) continue; // the ordinary case; not worth a line every run
+      const mergeState = merge.find(k => MERGE_ON.has(k["System.State"]))["System.State"];
+      const line = `QCLOSE ${t.id} of ${parentId} ${t.fields["System.State"]} -> Done (Merge task ${mergeState}, no question waiting)`;
+      detail.questionsEarly.push({ task: t.id, card: parentId, mergeState });
+      if (DRY) { out(line); continue; }
+      await req("PATCH", `/_apis/wit/workitems/${t.id}?api-version=7.1`,
+        [{ op: "test", path: "/rev", value: t.rev }, { op: "replace", path: "/fields/System.State", value: "Done" }], "application/json-patch+json");
+      const back = (await req("GET", `/_apis/wit/workitems/${t.id}?fields=System.State&api-version=7.1`)).fields["System.State"];
+      if (back !== "Done") throw new Error(`read back '${back}'`);
+      await req("POST", `/${PROJ}/_apis/wit/workItems/${t.id}/comments?api-version=7.1-preview.4`,
+        { text: `Closed: testing of this card has passed (its Merge task is ${mergeState}) and every question here has an answer. Asking a new question in NCompass Test Tools reopens it.` });
+      out(line);
+    } catch (e) { out(`QCLOSE ERR ${t.id} ${e.message}`); detail.errors.push({ id: t.id, msg: "questions early close: " + e.message }); }
+  }
 }
 
 (async () => {
@@ -158,6 +206,7 @@ function waitingQuestionTasks() {
         out(line); detail.set.push(setRec);
       } catch (e) { n--; out(`DONE ERR ${id} ${e.message}`); detail.errors.push({ id, msg: e.message }); }
     }
+    await earlyCloseQuestions(out, detail);
     if (capped) out(`DONE cap ${MAX} reached - ${detail.candidates.filter(c => c.action === "capped").length} more next run`);
   } catch (e) { fatal = true; out(`DONE ERR - ${e.message}`); }
   const setN = detail.set.length;

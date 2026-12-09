@@ -141,8 +141,8 @@ Never raise a card because Paula's reply says a developer is needed. Only a pers
 6. **Write-back.** A `cocoder-questions` card gets the questions as a **comment** and a
    `Queries - <card title>` task recording the block on the board - the tag alone is invisible to
    anyone not filtering for it. Create the task `To Do`, then move it to `Ready to Start`; its
-   description must point at the comment, ask for the reply *there*, and say to assign the task to
-   *Copilot Coding* (or mark it Done) when answered. See the `devops-work-item` skill's *Blocked pending answers* section.
+   description must point at the comment, ask for the reply *there*, and say to assign the task back to
+   *Copilot Coding* when answered. See the `devops-work-item` skill's *Blocked pending answers* section.
    For each item: `devops-link estimate <id> --review-mins <n> --test-mins <n>
    --token-load <n> --overwrite` (overwriting is the user's standing decision, 2026-08-26 - a
    fresher estimate wins; the command reports the previous values, so record them in
@@ -150,7 +150,7 @@ Never raise a card because Paula's reply says a developer is needed. Only a pers
    `devops-link tag <id> --add <categoryTag>`; for
    `cocoder-questions` items also `devops-link comment <id> --file <questions.html>` where the
    file numbers the questions and ends with: *"Reply in a comment on this card, then assign the
-   Queries task to Copilot Coding (or mark it Done) - that hand-over is what gets the card picked
+   Queries task back to Copilot Coding - that hand-over is what gets the card picked
    up. Remove the cocoder-questions tag to take the card away from Cocoder entirely."* For `cocoder-other-dev` items, comment the reason instead.
    **`cocoder-questions` items also get a `Queries - <parent title>` child task**, state
    *Ready to Start*, assigned to the parent's Assigned To, with the questions in its

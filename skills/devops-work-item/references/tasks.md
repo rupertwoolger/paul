@@ -201,8 +201,7 @@ they are one click away and duplicating them means two copies that disagree.
 > This card is blocked pending answers. Three questions have been posted as a comment on this
 > card — they cover whether the send should be abandoned on a failed save, how long a remembered
 > password should last, and which branches the new setting applies to. **Please reply in a comment
-> on this card rather than on this task, then assign this task to Copilot Coding (or mark it
-> Done) once you have.** The work is
+> on this card rather than on this task, then assign this task back to Copilot Coding once you have.** The work is
 > otherwise ready to start.
 
 `devops-link tasks <id>` (and `card <id>`) report an open one in **`openQueries`**, and beside
@@ -235,7 +234,8 @@ either is non-empty the run is a fix round, and both are handled the same way:
    Coding Notes gets this round appended; Internal Release Notes and Notes for Testing are
    replaced with the full current account and test plan (SKILL.md *Write modes*).
 3. Answer every comment on the card's pull request: `devops-link pr inbox --pr <prId>` lists the
-   threads still owed a reply; reply on each with `pr reply` and never resolve one. PR comments
+   threads still owed a reply; reply on each with `pr reply` - no @-mention; the reviewer is @-mentioned once, on the
+   Code Review task at hand-back - and never resolve one. PR comments
    never start a round by themselves - they wait for this task (team process, 9 Dec 2026).
 4. Move that same task to `Done`, then put the card back round the loop (team process, 3 and
    9 Dec 2026):

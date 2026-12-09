@@ -2,7 +2,7 @@ $env:Path = "C:\Program Files\nodejs;$env:APPDATA\npm;C:\Program Files\Microsoft
 $lp = node -e "console.log(require('$($H -replace '\\','/')/backlog.json').lastPrInboxAt)"
 devops-link inbox 1> "$t\inbox.json"; "inbox $LASTEXITCODE"
 devops-link pr inbox --since $lp 1> "$t\prinbox.json"; "prinbox $LASTEXITCODE"
-devops-link query --wiql "select [System.Id] from WorkItems where [System.WorkItemType] = 'Task' and [System.AssignedTo] = @Me and [System.State] = 'In Progress' and [System.Tags] not contains 'paul-questions'" 1> "$t\botinprog.json"
+devops-link query --wiql "select [System.Id] from WorkItems where [System.WorkItemType] = 'Task' and [System.AssignedTo] = @Me and [System.State] = 'In Progress' and [System.Tags] not contains 'paul-questions' and [System.Tags] not contains 'merge-hold'" 1> "$t\botinprog.json"
 # Bot-raised tasks waiting on the bot (Resume - ; Failed Testing raised with the bot PAT): devops-link inbox never lists a task the bot changed last (2 Dec 2026: 25264 and seven Resume tasks sat unseen for days).
 devops-link query --wiql "select [System.Id] from WorkItems where [System.WorkItemType] = 'Task' and [System.AssignedTo] = @Me and [System.State] = 'Ready to Start' and [System.Tags] not contains 'paul-questions'" 1> "$t\botrts.json"
 devops-link query --wiql "select [System.Id] from WorkItems where [System.TeamProject] = 'NCompass Advanced Retail' and [System.Tags] contains 'cocoder-in-progress' and [System.State] not in ('Removed')" 1> "$t\inprog.json"
@@ -17,6 +17,8 @@ node "$t\watch.js"
 node "$t\tickproj.js"
 node "$H\coding-version-sweep.js" --tick
 node "$H\done-sweep.js" --tick
+# 9 Dec 2026: cards sharing a branch merge only when all have passed testing - hold tasks (tag merge-hold), Merge tasks kept in To Do (MERGEGATE lines).
+node "$H\merge-gate.js" --tick
 # 30 Nov 2026: holds are recorded against the blocking work item/PR in holds.json (node holds.js add|remove|list) - UNHELD lines
 # once every blocker has cleared; cocoder-questions cards with no open question task print ANSWERED / ANSWERED-QSTATE (24173 waited 14 days).
 node "$H\holds.js" tick
